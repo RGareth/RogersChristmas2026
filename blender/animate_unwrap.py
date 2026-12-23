@@ -107,30 +107,43 @@ def _compute_settle_z(x: float, y: float) -> float:
         drift += 0.0018 * min(1.0, (y - 0.015) / 0.04)
     z_ground = GROUND_Z + 0.0022 + drift
 
-    # 1. Christmas tree cone at (-0.024, -0.015), radius ~0.0135
-    dt = math.sqrt((x + 0.024) ** 2 + (y + 0.015) ** 2)
-    if dt < 0.0135:
-        tree_h = 0.009 + (1.0 - dt / 0.0135) * 0.036
+    # 1. Christmas tree cone at (-0.014, -0.023), radius ~0.0125
+    dt = math.sqrt((x + 0.014) ** 2 + (y + 0.023) ** 2)
+    if dt < 0.0125:
+        tree_h = 0.008 + (1.0 - dt / 0.0125) * 0.035
         return GROUND_Z + 0.002 + tree_h
 
-    # 2. Frauenkirche nave & pitched roof around (-0.028, 0.018)
-    dx_f = x + 0.028
-    dy_f = y - 0.018
-    if abs(dx_f) < 0.010 and abs(dy_f) < 0.017:
-        ridge_factor = max(0.0, 1.0 - abs(dx_f) / 0.010)
-        return GROUND_Z + 0.031 + ridge_factor * 0.014
+    # 2. Frauenkirche nave & steep hipped roof around (-0.022, 0.020)
+    dx_f = x + 0.022
+    dy_f = y - 0.020
+    if abs(dx_f) < 0.0095 and abs(dy_f) < 0.016:
+        ridge_factor = max(0.0, 1.0 - abs(dx_f) / 0.0095)
+        return GROUND_Z + 0.027 + ridge_factor * 0.016
 
-    # 3. Neues Rathaus main facade & pitched roof around (0.014, 0.022)
-    dx_r = x - 0.014
-    dy_r = y - 0.022
-    if abs(dx_r) < 0.027 and abs(dy_r) < 0.0085:
-        ridge_factor = max(0.0, 1.0 - abs(dy_r) / 0.0085)
-        return GROUND_Z + 0.032 + ridge_factor * 0.012
+    # 3. Neues Rathaus main facade & pitched roof around (0.020, 0.018)
+    dx_r = x - 0.020
+    dy_r = y - 0.018
+    if abs(dx_r) < 0.023 and abs(dy_r) < 0.008:
+        ridge_factor = max(0.0, 1.0 - abs(dy_r) / 0.008)
+        return GROUND_Z + 0.029 + ridge_factor * 0.012
 
-    # 4. Christkindlmarkt stalls snow roofs
-    stalls = [(0.025, -0.015), (0.036, 0.001), (-0.037, -0.001), (0.012, -0.030)]
+    # 4. Alter Peter tower gallery at (-0.035, -0.017)
+    if math.sqrt((x + 0.035) ** 2 + (y + 0.017) ** 2) < 0.007:
+        return GROUND_Z + 0.038
+
+    # 5. Munich Altstadt townhouses around perimeter
+    houses = [
+        (-0.043, 0.004, 0.026), (-0.036, 0.034, 0.025), (-0.004, 0.038, 0.029),
+        ( 0.031, 0.036, 0.026), ( 0.044, 0.010, 0.027), ( 0.041, -0.016, 0.024),
+    ]
+    for hx, hy, hh in houses:
+        if math.sqrt((x - hx) ** 2 + (y - hy) ** 2) < 0.0085:
+            return GROUND_Z + hh
+
+    # 6. Christkindlmarkt stalls snow roofs
+    stalls = [(0.022, -0.015), (0.029, -0.001), (-0.020, -0.002), (0.009, -0.031)]
     for sx, sy in stalls:
-        if math.sqrt((x - sx) ** 2 + (y - sy) ** 2) < 0.0082:
+        if math.sqrt((x - sx) ** 2 + (y - sy) ** 2) < 0.0078:
             return GROUND_Z + 0.0165
 
     return z_ground
@@ -361,40 +374,14 @@ def setup_glb_nla_animations(scene_handles: dict):
     for obj in all_gift + snowflakes:
         _clear_object_anim(obj)
 
-    # --- Track 1: 'Unwrap' (0..135 = 4.5s) ---
-    gift_unwrap_acts = _keyframe_gift_unwrap_action(gift_parts, rest_poses, UNWRAP_END, "Unwrap")
-    for obj, act in gift_unwrap_acts.items():
-        _push_action_to_nla(obj, "Unwrap", act, UNWRAP_END)
-
-    safe_r = GLOBE_RADIUS - 0.0085
-    unwrap_snow_frames = [0, 27, 54, 81, 108, 135]
-    for idx, p in enumerate(flake_params):
-        flake = p["flake"]
-        act = bpy.data.actions.new(f"{flake.name}_Unwrap")
-        flake.animation_data_create().action = act
-        sc = p["base_scale"]
-        for f in unwrap_snow_frames:
-            u = f / float(UNWRAP_END)
-            # Lively swirl burst during unwrap leading seamlessly into Snowfall frame 0!
-            ang = p["angle_land"] - p["swirl_turns"] * 2.0 * math.pi * (1.0 + 0.35 * (1.0 - u))
-            z = p["z_start"] - 0.015 * (1.0 - u) * math.cos(u * math.pi)
-            z = max(GROUND_Z + 0.012, min(GLOBE_CENTER_Z + safe_r - 0.005, z))
-            max_r_here = math.sqrt(max(1e-6, safe_r * safe_r - (z - GLOBE_CENTER_Z) ** 2)) - 0.003
-            r_cur = min(p["r_start"], max(0.003, max_r_here))
-            flake.location = (r_cur * math.cos(ang), r_cur * math.sin(ang), z)
-            flake.scale = (sc, sc, sc)
-            flake.keyframe_insert(data_path="location", frame=f)
-            flake.keyframe_insert(data_path="scale", frame=f)
-        _set_action_interp(act, "LINEAR")
-        _push_action_to_nla(flake, "Unwrap", act, UNWRAP_END)
-
-    # --- Track 2: 'Snowfall' (0..600 = 20.0s) ---
+    # --- Track 1 (bottom): 'Snowfall' (0..600 = 20.0s) ---
     gift_hidden_acts = _keyframe_gift_hidden_action(gift_parts, SNOWFALL_END, "Snowfall")
     for obj, act in gift_hidden_acts.items():
         _push_action_to_nla(obj, "Snowfall", act, SNOWFALL_END)
 
-    # Sparse keyframes every 25 frames (25 samples over 20s -> compact & silky smooth)
-    snow_frames = list(range(0, SNOWFALL_END + 1, 25))
+    safe_r = GLOBE_RADIUS - 0.0085
+    # Sparse keyframes every 30 frames (21 samples max over 20s -> compact & silky smooth for 460 flakes)
+    snow_frames = list(range(0, SNOWFALL_END + 1, 30))
     for p in flake_params:
         flake = p["flake"]
         act = bpy.data.actions.new(f"{flake.name}_Snowfall")
@@ -426,6 +413,32 @@ def setup_glb_nla_animations(scene_handles: dict):
         flake.keyframe_insert(data_path="scale", frame=SNOWFALL_END)
         _set_action_interp(act, "LINEAR")
         _push_action_to_nla(flake, "Snowfall", act, SNOWFALL_END)
+
+    # --- Track 2 (top): 'Unwrap' (0..135 = 4.5s) so Frame 0 rest pose shows closed wrapped gift box! ---
+    gift_unwrap_acts = _keyframe_gift_unwrap_action(gift_parts, rest_poses, UNWRAP_END, "Unwrap")
+    for obj, act in gift_unwrap_acts.items():
+        _push_action_to_nla(obj, "Unwrap", act, UNWRAP_END)
+
+    unwrap_snow_frames = [0, 34, 68, 102, 135]
+    for idx, p in enumerate(flake_params):
+        flake = p["flake"]
+        act = bpy.data.actions.new(f"{flake.name}_Unwrap")
+        flake.animation_data_create().action = act
+        sc = p["base_scale"]
+        for f in unwrap_snow_frames:
+            u = f / float(UNWRAP_END)
+            # Lively swirl burst during unwrap leading seamlessly into Snowfall frame 0!
+            ang = p["angle_land"] - p["swirl_turns"] * 2.0 * math.pi * (1.0 + 0.35 * (1.0 - u))
+            z = p["z_start"] - 0.015 * (1.0 - u) * math.cos(u * math.pi)
+            z = max(GROUND_Z + 0.012, min(GLOBE_CENTER_Z + safe_r - 0.005, z))
+            max_r_here = math.sqrt(max(1e-6, safe_r * safe_r - (z - GLOBE_CENTER_Z) ** 2)) - 0.003
+            r_cur = min(p["r_start"], max(0.003, max_r_here))
+            flake.location = (r_cur * math.cos(ang), r_cur * math.sin(ang), z)
+            flake.scale = (sc, sc, sc)
+            flake.keyframe_insert(data_path="location", frame=f)
+            flake.keyframe_insert(data_path="scale", frame=f)
+        _set_action_interp(act, "LINEAR")
+        _push_action_to_nla(flake, "Unwrap", act, UNWRAP_END)
 
     scene.frame_set(0)
     print("[ANIM] Configured dual NLA tracks for GLB: 'Unwrap' (0..135) and 'Snowfall' (0..600).")
@@ -460,7 +473,7 @@ def setup_usdz_single_timeline(scene_handles: dict):
     usdz_fall_start = 135
     usdz_fall_end = 780
     fall_span = float(usdz_fall_end - usdz_fall_start)
-    sample_frames = [0, 45, 90, 135] + list(range(165, usdz_fall_end + 1, 30))
+    sample_frames = [0, 45, 90, 135] + list(range(170, usdz_fall_end + 1, 35))
 
     for p in flake_params:
         flake = p["flake"]

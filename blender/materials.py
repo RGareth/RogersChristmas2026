@@ -225,11 +225,59 @@ def create_all_materials() -> dict:
         roughness=0.90,
     )
 
+    mats["terracotta_roof"] = _make_pbr_material(
+        "Mat_TerracottaRoof",
+        base_color=(0.44, 0.15, 0.09, 1.0),
+        metallic=0.0,
+        roughness=0.72,
+        albedo_path=tex["terracotta_roof"]["albedo"],
+        roughness_path=tex["terracotta_roof"]["roughness"],
+        normal_path=tex["terracotta_roof"]["normal"],
+        normal_strength=0.85,
+        uv_scale=2.2,
+    )
+
+    mats["plaster_ochre"] = _make_pbr_material(
+        "Mat_AltstadtOchre",
+        base_color=(0.76, 0.56, 0.30, 1.0),
+        metallic=0.0,
+        roughness=0.76,
+        albedo_path=tex["plaster_ochre"]["albedo"],
+        roughness_path=tex["plaster_ochre"]["roughness"],
+        normal_path=tex["plaster_ochre"]["normal"],
+        normal_strength=0.55,
+        uv_scale=2.0,
+    )
+
+    mats["plaster_cream"] = _make_pbr_material(
+        "Mat_AltstadtCream",
+        base_color=(0.82, 0.76, 0.64, 1.0),
+        metallic=0.0,
+        roughness=0.76,
+        albedo_path=tex["plaster_cream"]["albedo"],
+        roughness_path=tex["plaster_cream"]["roughness"],
+        normal_path=tex["plaster_cream"]["normal"],
+        normal_strength=0.55,
+        uv_scale=2.0,
+    )
+
+    mats["plaster_rose"] = _make_pbr_material(
+        "Mat_AltstadtRose",
+        base_color=(0.64, 0.36, 0.30, 1.0),
+        metallic=0.0,
+        roughness=0.78,
+        albedo_path=tex["plaster_rose"]["albedo"],
+        roughness_path=tex["plaster_rose"]["roughness"],
+        normal_path=tex["plaster_rose"]["normal"],
+        normal_strength=0.55,
+        uv_scale=2.0,
+    )
+
     mats["copper_patina"] = _make_pbr_material(
         "Mat_CopperPatina",
-        base_color=(0.20, 0.48, 0.40, 1.0),
-        metallic=0.58,
-        roughness=0.42,
+        base_color=(0.18, 0.56, 0.36, 1.0),
+        metallic=0.52,
+        roughness=0.38,
         albedo_path=tex["copper_patina"]["albedo"],
         roughness_path=tex["copper_patina"]["roughness"],
         normal_path=tex["copper_patina"]["normal"],
@@ -337,33 +385,33 @@ def create_all_materials() -> dict:
         uv_scale=1.0,
     )
 
-    # --- Act 1: Luxury Wrapped Gift Box ---
+    # --- Act 1: Luxury Wrapped Gift Box (Deep Bavarian Pine-Green Linen + Champagne Gold Ribbon) ---
     mats["gift_paper"] = _make_pbr_material(
-        "Mat_CrimsonWrapPaper",
-        base_color=(0.42, 0.022, 0.032, 1.0),
+        "Mat_PineGreenWrapPaper",
+        base_color=(0.024, 0.125, 0.060, 1.0),
         metallic=0.0,
-        roughness=0.62,
-        albedo_path=tex["crimson_paper"]["albedo"],
-        roughness_path=tex["crimson_paper"]["roughness"],
-        normal_path=tex["crimson_paper"]["normal"],
-        normal_strength=0.65,
+        roughness=0.60,
+        albedo_path=tex["pine_paper"]["albedo"],
+        roughness_path=tex["pine_paper"]["roughness"],
+        normal_path=tex["pine_paper"]["normal"],
+        normal_strength=0.68,
         uv_scale=2.5,
     )
 
     mats["gift_lining"] = _make_pbr_material(
         "Mat_GiftBoxLining",
-        base_color=(0.92, 0.88, 0.80, 1.0),
+        base_color=(0.94, 0.90, 0.82, 1.0),
         metallic=0.0,
-        roughness=0.76,
+        roughness=0.74,
     )
 
     mats["gold_ribbon"] = _make_pbr_material(
-        "Mat_GoldSatinRibbon",
-        base_color=(0.94, 0.74, 0.26, 1.0),
-        metallic=0.86,
-        roughness=0.20,
-        coat_weight=0.40,
-        coat_roughness=0.10,
+        "Mat_ChampagneGoldRibbon",
+        base_color=(0.95, 0.80, 0.42, 1.0),
+        metallic=0.90,
+        roughness=0.18,
+        coat_weight=0.45,
+        coat_roughness=0.08,
     )
 
     mats["gift_tag"] = _make_pbr_material(

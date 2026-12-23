@@ -209,6 +209,57 @@ def _add_gable_roof_to_bm(bm: bmesh.types.BMesh, center_bottom, width, length, h
     bm.faces.new((verts[0], verts[3], verts[4], verts[1]))  # bottom
 
 
+def _add_hipped_roof_to_bm(bm: bmesh.types.BMesh, center_bottom, width, length, height, hip_inset: float = 0.006, rot_z: float = 0.0):
+    """Add a steep hipped roof (ridge along Y before rot_z, tapered at both ends like Frauenkirche)."""
+    hw = width * 0.5
+    hl = length * 0.5
+    rl = max(0.001, hl - hip_inset)
+    pts = [
+        Vector((-hw, -hl, 0.0)),
+        Vector(( hw, -hl, 0.0)),
+        Vector(( hw,  hl, 0.0)),
+        Vector((-hw,  hl, 0.0)),
+        Vector((0.0, -rl, height)),
+        Vector((0.0,  rl, height)),
+    ]
+    mat = Matrix.Translation(Vector(center_bottom)) @ Matrix.Rotation(rot_z, 4, "Z")
+    verts = [bm.verts.new(mat @ p) for p in pts]
+    bm.faces.new((verts[0], verts[1], verts[4]))            # front hip
+    bm.faces.new((verts[2], verts[3], verts[5]))            # back hip
+    bm.faces.new((verts[3], verts[0], verts[4], verts[5]))  # left slope
+    bm.faces.new((verts[1], verts[2], verts[5], verts[4]))  # right slope
+    bm.faces.new((verts[0], verts[3], verts[2], verts[1]))  # bottom
+
+
+def _add_clock_dial_to_bm(bm_clock: bmesh.types.BMesh, bm_gold: bmesh.types.BMesh, center, radius: float, rot_z: float):
+    """Add a circular clock dial with exact [0..1] planar UVs and a golden rim bezel."""
+    uv_clock = bm_clock.loops.layers.uv.verify()
+    segs = 20
+    rot_m = Matrix.Translation(Vector(center)) @ Matrix.Rotation(rot_z, 4, "Z")
+    center_v = bm_clock.verts.new(rot_m @ Vector((0.0, -0.00045, 0.0)))
+    rim_vs = []
+    for si in range(segs):
+        dial_ang = (2.0 * math.pi * si) / segs
+        rim_vs.append(bm_clock.verts.new(rot_m @ Vector((radius * math.cos(dial_ang), -0.00045, radius * math.sin(dial_ang)))))
+    for si in range(segs):
+        sj = (si + 1) % segs
+        f = bm_clock.faces.new((center_v, rim_vs[sj], rim_vs[si]))
+        ang_i = (2.0 * math.pi * si) / segs
+        ang_j = (2.0 * math.pi * sj) / segs
+        f.loops[0][uv_clock].uv = (0.5, 0.5)
+        f.loops[1][uv_clock].uv = (0.5 + 0.49 * math.cos(ang_j), 0.5 + 0.49 * math.sin(ang_j))
+        f.loops[2][uv_clock].uv = (0.5 + 0.49 * math.cos(ang_i), 0.5 + 0.49 * math.sin(ang_i))
+    _add_cylinder_to_bm(
+        bm_gold,
+        center,
+        radius * 1.15,
+        radius * 1.15,
+        0.00055,
+        segments=20,
+        rot=(math.pi * 0.5, 0.0, rot_z),
+    )
+
+
 # ---------------------------------------------------------------------------
 # 1. Snow Globe Base & Embossed Brass Nameplate
 # ---------------------------------------------------------------------------
@@ -377,92 +428,121 @@ def build_snow_ground(mats: dict, col: bpy.types.Collection):
 
 
 # ---------------------------------------------------------------------------
-# 3. Frauenkirche (Munich Cathedral with Twin Copper Onion Domes)
+# 3. Frauenkirche (Munich Cathedral with Terracotta Hipped Roof & Twin Onion Domes)
 # ---------------------------------------------------------------------------
 
 def build_frauenkirche(mats: dict, col: bpy.types.Collection):
-    """Build Munich's iconic red-brick Frauenkirche with twin Zwiebeltürme."""
-    root_x, root_y, root_z = -0.028, 0.018, GROUND_Z + 0.001
+    """Build Munich's iconic Frauenkirche matching the Munich skyline reference:
+    massive steep terracotta-red hipped nave roof (snow-dusted along ridge/eaves),
+    tall vertical arched Gothic lancet windows & buttresses, plus twin brick towers
+    with small clock faces beneath vivid emerald-green copper onion domes."""
+    root_x, root_y, root_z = -0.022, 0.020, GROUND_Z + 0.001
     rot_z = math.radians(-16.0)
     xform = Matrix.Translation((root_x, root_y, root_z)) @ Matrix.Rotation(rot_z, 4, "Z")
 
     bm_brick = bmesh.new()
+    bm_arch = bmesh.new()
+    bm_roof = bmesh.new()
     bm_snow = bmesh.new()
-    bm_slate = bmesh.new()
     bm_win = bmesh.new()
+    bm_clock = bmesh.new()
     bm_gold = bmesh.new()
 
     # Main brick nave (longitudinal along Y, width along X)
-    nave_w, nave_l, nave_h = 0.020, 0.034, 0.029
-    _add_box_to_bm(bm_brick, (0.0, 0.004, nave_h * 0.5), (nave_w, nave_l, nave_h))
+    nave_w, nave_l, nave_h = 0.0185, 0.031, 0.026
+    _add_box_to_bm(bm_brick, (0.0, 0.003, nave_h * 0.5), (nave_w, nave_l, nave_h))
 
-    # Side buttresses along nave
+    # Tall vertical buttresses & recessed Gothic lancet windows along nave sides
     for sx in (-nave_w * 0.52, nave_w * 0.52):
-        for by in (-0.008, 0.002, 0.012, 0.020):
-            _add_box_to_bm(bm_brick, (sx, by, nave_h * 0.46), (0.0022, 0.0024, nave_h * 0.92))
+        for by in (-0.009, -0.002, 0.005, 0.012, 0.018):
+            _add_box_to_bm(bm_brick, (sx, by, nave_h * 0.48), (0.0018, 0.0018, nave_h * 0.96))
+    for sx_s in (-1.0, 1.0):
+        for by in (-0.0055, 0.0015, 0.0085, 0.015):
+            # Dark recessed tall arched lancet bay
+            _add_box_to_bm(bm_arch, (sx_s * (nave_w * 0.502), by, nave_h * 0.50), (0.0007, 0.0032, 0.0165))
+            # Warm glowing stained-glass lancet inside recess
+            _add_box_to_bm(bm_win, (sx_s * (nave_w * 0.507), by, nave_h * 0.48), (0.0006, 0.0020, 0.0135))
 
-    # Steep pitched nave roof + snow blanket on roof
-    _add_gable_roof_to_bm(bm_slate, (0.0, 0.004, nave_h), nave_w + 0.0016, nave_l + 0.0012, 0.0145)
-    _add_gable_roof_to_bm(bm_snow, (0.0, 0.004, nave_h + 0.0010), nave_w + 0.0010, nave_l + 0.0006, 0.0145)
-
-    # Warm glowing tall Gothic lancet windows along nave sides
-    for sx in (-nave_w * 0.505, nave_w * 0.505):
-        for by in (-0.003, 0.007, 0.016):
-            _add_box_to_bm(bm_win, (sx, by, nave_h * 0.54), (0.0008, 0.0026, 0.014))
+    # Massive steep terracotta-red hipped nave roof (iconic Munich skyline feature!)
+    roof_h = 0.0165
+    _add_hipped_roof_to_bm(bm_roof, (0.0, 0.003, nave_h), nave_w + 0.0018, nave_l + 0.0014, roof_h, hip_inset=0.0055)
+    # Snow-dusted ridge cap & soft eave snow strips (leaving rich terracotta tiles clearly visible!)
+    _add_box_to_bm(bm_snow, (0.0, 0.003, nave_h + roof_h + 0.0003), (0.0024, nave_l - 0.009, 0.0014))
+    for sx_s in (-1.0, 1.0):
+        _add_box_to_bm(bm_snow, (sx_s * (nave_w * 0.5 + 0.0006), 0.003, nave_h + 0.0006), (0.0022, nave_l + 0.001, 0.0014))
 
     # Twin Bell Towers at front (-Y) end of nave
-    tower_h = 0.062
-    tower_w = 0.0088
-    tower_y = -0.0135
-    tower_xs = (-0.0068, 0.0068)
+    tower_h = 0.056
+    tower_w = 0.0082
+    tower_y = -0.0125
+    tower_xs = (-0.0062, 0.0062)
 
     for tx in tower_xs:
-        # Lower square brick shaft
+        # Lower square brick/plaster shaft with horizontal stringcourse bands
         _add_box_to_bm(bm_brick, (tx, tower_y, tower_h * 0.5), (tower_w, tower_w, tower_h))
-        # Subtle cornice band below octagonal belfry
-        _add_box_to_bm(bm_brick, (tx, tower_y, tower_h - 0.008), (tower_w + 0.0012, tower_w + 0.0012, 0.0018))
+        for band_z in (0.018, 0.032, 0.044, tower_h - 0.004):
+            _add_box_to_bm(bm_brick, (tx, tower_y, band_z), (tower_w + 0.0010, tower_w + 0.0010, 0.0012))
+
         # Octagonal upper belfry drum
-        _add_cylinder_to_bm(bm_brick, (tx, tower_y, tower_h + 0.0035), tower_w * 0.52, tower_w * 0.50, 0.007, segments=8)
-        # Glowing belfry lancet windows on front & sides
-        for wy_off in (-tower_w * 0.51, tower_w * 0.51):
-            _add_box_to_bm(bm_win, (tx, tower_y + wy_off, tower_h * 0.72), (0.0022, 0.0008, 0.008))
-            _add_box_to_bm(bm_win, (tx, tower_y + wy_off, tower_h * 0.40), (0.0020, 0.0008, 0.007))
-        # Small golden cross atop each onion dome (dome height = 0.0155)
-        cross_z = tower_h + 0.007 + 0.0165
-        _add_box_to_bm(bm_gold, (tx, tower_y, cross_z), (0.0006, 0.0006, 0.0042))
-        _add_box_to_bm(bm_gold, (tx, tower_y, cross_z + 0.0008), (0.0024, 0.0006, 0.0006))
+        _add_cylinder_to_bm(bm_brick, (tx, tower_y, tower_h + 0.0035), tower_w * 0.50, tower_w * 0.48, 0.007, segments=8)
+
+        # Dark recessed arched belfry openings & warm lancet glow
+        for wy_s in (-1.0, 1.0):
+            wy = tower_y + wy_s * (tower_w * 0.506)
+            _add_box_to_bm(bm_arch, (tx, wy, tower_h - 0.0085), (0.0034, 0.0006, 0.0065))
+            _add_box_to_bm(bm_win, (tx, wy + wy_s * 0.0002, tower_h - 0.0085), (0.0020, 0.0005, 0.0048))
+            _add_box_to_bm(bm_win, (tx, wy, tower_h * 0.42), (0.0018, 0.0006, 0.0055))
+
+        # Small iconic clock faces on front & sides beneath the onion domes!
+        for c_ang in (0.0, math.pi * 0.5, math.pi * 1.5):
+            cx = tx + math.sin(c_ang) * (tower_w * 0.515)
+            cy = tower_y - math.cos(c_ang) * (tower_w * 0.515)
+            _add_clock_dial_to_bm(bm_clock, bm_gold, (cx, cy, tower_h - 0.0165), 0.00185, c_ang)
+
+        # Golden finial cross atop each onion dome
+        cross_z = tower_h + 0.007 + 0.0155
+        _add_box_to_bm(bm_gold, (tx, tower_y, cross_z), (0.00055, 0.00055, 0.0040))
+        _add_box_to_bm(bm_gold, (tx, tower_y, cross_z + 0.0008), (0.0022, 0.00055, 0.00055))
 
     # Transform all Frauenkirche parts into world placement
-    for bm in (bm_brick, bm_snow, bm_slate, bm_win, bm_gold):
+    for bm in (bm_brick, bm_arch, bm_roof, bm_snow, bm_win, bm_clock, bm_gold):
         bmesh.ops.transform(bm, matrix=xform, verts=bm.verts)
 
     _create_mesh_obj("Frauenkirche_Brick", bm_brick, mats["brick"], col, smooth=False, uv_scale=35.0)
-    _create_mesh_obj("Frauenkirche_SlateRoof", bm_slate, mats["slate_roof"], col, smooth=False)
+    _create_mesh_obj("Frauenkirche_Arches", bm_arch, mats["gothic_arch_dark"], col, smooth=False)
+    _create_mesh_obj("Frauenkirche_TerracottaRoof", bm_roof, mats["terracotta_roof"], col, smooth=False, uv_scale=38.0)
     _create_mesh_obj("Frauenkirche_RoofSnow", bm_snow, mats["snow"], col, smooth=False, uv_scale=25.0)
     _create_mesh_obj("Frauenkirche_Windows", bm_win, mats["window_glow"], col, smooth=False)
     _create_mesh_obj("Frauenkirche_Crosses", bm_gold, mats["gold_bright"], col, smooth=False)
 
-    # Iconic Copper-Patina Onion Domes (Zwiebeltürme) + Snow Caps
+    bmesh.ops.recalc_face_normals(bm_clock, faces=bm_clock.faces)
+    fk_clock_mesh = bpy.data.meshes.new("Frauenkirche_ClockFaces")
+    bm_clock.to_mesh(fk_clock_mesh)
+    bm_clock.free()
+    fk_clock_obj = bpy.data.objects.new("Frauenkirche_ClockFaces", fk_clock_mesh)
+    fk_clock_obj.data.materials.append(mats["clock_face"])
+    col.objects.link(fk_clock_obj)
+
+    # Iconic Vivid Emerald-Green Copper-Patina Onion Domes (Zwiebeltürme) + Subtle Snow Caps
     onion_profile = [
-        (0.0044, 0.0000),
-        (0.0051, 0.0020),
-        (0.0056, 0.0048),
-        (0.0054, 0.0076),
-        (0.0044, 0.0102),
-        (0.0028, 0.0124),
-        (0.0014, 0.0142),
-        (0.0006, 0.0158),
-        (0.0000, 0.0168),
+        (0.0041, 0.0000),
+        (0.0049, 0.0018),
+        (0.0054, 0.0044),
+        (0.0051, 0.0070),
+        (0.0041, 0.0094),
+        (0.0026, 0.0114),
+        (0.0013, 0.0132),
+        (0.0005, 0.0146),
+        (0.0000, 0.0155),
     ]
     snow_cap_profile = [
-        (0.0050, 0.0086),
-        (0.0045, 0.0105),
-        (0.0030, 0.0127),
-        (0.0015, 0.0145),
-        (0.0000, 0.0169),
+        (0.0038, 0.0098),
+        (0.0027, 0.0116),
+        (0.0014, 0.0134),
+        (0.0000, 0.0156),
     ]
     for idx, tx in enumerate(tower_xs):
-        local_pos = Vector((tx, tower_y, tower_h + 0.0068))
+        local_pos = Vector((tx, tower_y, tower_h + 0.0066))
         world_pos = xform @ local_pos
         _make_lathe_mesh(
             f"Frauenkirche_OnionDome_{idx+1}",
@@ -486,18 +566,20 @@ def build_frauenkirche(mats: dict, col: bpy.types.Collection):
             cap_bottom=False,
             cap_top=False,
             uv_scale=30.0,
-            location=world_pos + Vector((0.0, 0.0, 0.0003)),
+            location=world_pos + Vector((0.0, 0.0, 0.0002)),
         )
 
 
 # ---------------------------------------------------------------------------
-# 4. Neues Rathaus (Neo-Gothic Town Hall & Glockenspiel Clock Tower)
+# 4. Neues Rathaus (Neo-Gothic Limestone Palace & Glockenspiel Clock Tower)
 # ---------------------------------------------------------------------------
 
 def build_neues_rathaus(mats: dict, col: bpy.types.Collection):
-    """Build Munich's Neues Rathaus with central Glockenspiel tower and spire."""
-    root_x, root_y, root_z = 0.014, 0.022, GROUND_Z + 0.001
-    rot_z = math.radians(10.0)
+    """Build Munich's Neues Rathaus with dramatic Neo-Gothic stepped gables,
+    sharp pinnacles/turrets, steep dark slate roofs, glowing window arcades,
+    and tall ornate central Glockenspiel tower & lacy spire."""
+    root_x, root_y, root_z = 0.020, 0.018, GROUND_Z + 0.001
+    rot_z = math.radians(14.0)
     xform = Matrix.Translation((root_x, root_y, root_z)) @ Matrix.Rotation(rot_z, 4, "Z")
 
     bm_stone = bmesh.new()
@@ -510,100 +592,91 @@ def build_neues_rathaus(mats: dict, col: bpy.types.Collection):
     bm_gold = bmesh.new()
 
     # Main Neo-Gothic facade wings
-    fw, fd, fh = 0.056, 0.016, 0.030
+    fw, fd, fh = 0.046, 0.0145, 0.028
     _add_box_to_bm(bm_stone, (0.0, 0.0, fh * 0.5), (fw, fd, fh))
 
     # Dark recessed Neo-Gothic ground-floor arcade arches & pointed window reveals
-    for ax in (-0.023, -0.017, -0.011, 0.011, 0.017, 0.023):
-        _add_box_to_bm(bm_arch, (ax, -fd * 0.502, 0.0042), (0.0038, 0.0009, 0.0076))
-        _add_gable_roof_to_bm(bm_arch, (ax, -fd * 0.502, 0.0080), 0.0038, 0.0009, 0.0022)
-    # Recessed gothic frames behind upper facade windows
-    for wx in (-0.022, -0.013, 0.013, 0.022):
-        for wz in (0.015, 0.023):
-            _add_box_to_bm(bm_arch, (wx, -fd * 0.503, wz), (0.0042, 0.0007, 0.0058))
-            _add_gable_roof_to_bm(bm_arch, (wx, -fd * 0.503, wz + 0.0029), 0.0042, 0.0007, 0.0018)
+    for ax in (-0.019, -0.014, -0.009, 0.009, 0.014, 0.019):
+        _add_box_to_bm(bm_arch, (ax, -fd * 0.502, 0.0038), (0.0032, 0.0008, 0.0068))
+        _add_gable_roof_to_bm(bm_arch, (ax, -fd * 0.502, 0.0072), 0.0032, 0.0008, 0.0020)
+    for wx in (-0.0185, -0.0115, 0.0115, 0.0185):
+        for wz in (0.0135, 0.0215):
+            _add_box_to_bm(bm_arch, (wx, -fd * 0.503, wz), (0.0038, 0.0007, 0.0054))
+            _add_gable_roof_to_bm(bm_arch, (wx, -fd * 0.503, wz + 0.0027), 0.0038, 0.0007, 0.0016)
     # Central recessed Gothic tower portal arch
-    _add_box_to_bm(bm_arch, (0.0, -0.001 - 0.0115 * 0.505, 0.0055), (0.0054, 0.0010, 0.0098))
-    _add_gable_roof_to_bm(bm_arch, (0.0, -0.001 - 0.0115 * 0.505, 0.0104), 0.0054, 0.0010, 0.0032)
+    tw = 0.0108
+    tower_h = 0.062
+    _add_box_to_bm(bm_arch, (0.0, -0.001 - tw * 0.505, 0.0052), (0.0048, 0.0009, 0.0090))
+    _add_gable_roof_to_bm(bm_arch, (0.0, -0.001 - tw * 0.505, 0.0097), 0.0048, 0.0009, 0.0028)
 
-    # Projecting side gables & Neo-Gothic piers along front (-Y)
-    for gx in (-0.022, 0.022):
-        _add_box_to_bm(bm_stone, (gx, -fd * 0.52, fh * 0.55), (0.009, 0.0025, fh * 1.10))
-        _add_gable_roof_to_bm(bm_stone, (gx, -fd * 0.52, fh * 1.10), 0.009, 0.0025, 0.0075)
-        _add_gable_roof_to_bm(bm_snow, (gx, -fd * 0.52, fh * 1.10 + 0.0008), 0.0094, 0.0028, 0.0075)
+    # Projecting stepped Neo-Gothic side gables & sharp corner pinnacles/turrets
+    for gx in (-0.0175, 0.0175):
+        _add_box_to_bm(bm_stone, (gx, -fd * 0.52, fh * 0.55), (0.0082, 0.0024, fh * 1.10))
+        _add_gable_roof_to_bm(bm_stone, (gx, -fd * 0.52, fh * 1.10), 0.0082, 0.0024, 0.0078)
+        # Sharp Neo-Gothic gable pinnacle finial
+        _add_cylinder_to_bm(bm_stone, (gx, -fd * 0.52, fh * 1.10 + 0.0095), 0.0009, 0.00015, 0.0055, segments=6)
+        _add_gable_roof_to_bm(bm_snow, (gx, -fd * 0.52, fh * 1.10 + 0.0007), 0.0085, 0.0026, 0.0076)
 
-    # Vertical Neo-Gothic pilasters along the facade
-    for px in (-0.026, -0.016, -0.008, 0.008, 0.016, 0.026):
-        _add_box_to_bm(bm_stone, (px, -fd * 0.51, fh * 0.5), (0.0014, 0.0016, fh + 0.002))
+    # Corner Neo-Gothic turrets at the far left & right ends of the palace
+    for tx_end in (-fw * 0.50, fw * 0.50):
+        _add_cylinder_to_bm(bm_stone, (tx_end, -fd * 0.48, fh * 0.58), 0.0024, 0.0022, fh * 1.16, segments=8)
+        _add_cylinder_to_bm(bm_slate, (tx_end, -fd * 0.48, fh * 1.16 + 0.0055), 0.0026, 0.0002, 0.0115, segments=8)
+        _add_cylinder_to_bm(bm_gold, (tx_end, -fd * 0.48, fh * 1.16 + 0.0118), 0.0005, 0.0001, 0.0022, segments=6)
 
-    # Steep roof along main facade (ridge along X -> rot_z = pi/2)
-    _add_gable_roof_to_bm(bm_slate, (0.0, 0.0, fh), fd + 0.0015, fw + 0.001, 0.012, rot_z=math.pi * 0.5)
-    _add_gable_roof_to_bm(bm_snow, (0.0, 0.0, fh + 0.0010), fd + 0.0008, fw + 0.0005, 0.012, rot_z=math.pi * 0.5)
+    # Vertical Neo-Gothic pilasters & roof pinnacles along the facade
+    for px in (-0.022, -0.014, -0.0075, 0.0075, 0.014, 0.022):
+        _add_box_to_bm(bm_stone, (px, -fd * 0.51, fh * 0.5), (0.0012, 0.0015, fh + 0.002))
+        _add_cylinder_to_bm(bm_stone, (px, -fd * 0.51, fh + 0.0042), 0.00075, 0.00012, 0.0062, segments=6)
 
-    # Warm glowing Neo-Gothic windows (3 stories across facade)
-    for wx in (-0.022, -0.013, 0.013, 0.022):
-        for wz in (0.007, 0.015, 0.023):
-            _add_box_to_bm(bm_win, (wx, -fd * 0.506, wz), (0.0032, 0.0008, 0.0046))
-        # Also back windows for 360 AR viewing!
-        for wz in (0.010, 0.020):
-            _add_box_to_bm(bm_win, (wx, fd * 0.506, wz), (0.0030, 0.0008, 0.0045))
+    # Steep dark slate-grey roof along main facade (ridge along X -> rot_z = pi/2)
+    _add_gable_roof_to_bm(bm_slate, (0.0, 0.0, fh), fd + 0.0016, fw + 0.0012, 0.0125, rot_z=math.pi * 0.5)
+    # Snow-dusted roof ridge & eaves (keeps the dramatic dark slate-grey roof visible!)
+    _add_box_to_bm(bm_snow, (0.0, 0.0, fh + 0.0127), (fw - 0.002, 0.0022, 0.0012))
+    for sy_s in (-1.0, 1.0):
+        _add_box_to_bm(bm_snow, (0.0, sy_s * (fd * 0.5 + 0.0005), fh + 0.0006), (fw + 0.001, 0.0020, 0.0012))
+
+    # Warm glowing Neo-Gothic windows (3 stories across facade + back)
+    for wx in (-0.0185, -0.0115, 0.0115, 0.0185):
+        for wz in (0.0065, 0.0135, 0.0215):
+            _add_box_to_bm(bm_win, (wx, -fd * 0.506, wz), (0.0026, 0.0007, 0.0042))
+        for wz in (0.009, 0.019):
+            _add_box_to_bm(bm_win, (wx, fd * 0.506, wz), (0.0026, 0.0007, 0.0042))
 
     # Central Rathausturm (Glockenspiel Tower)
-    tw = 0.0115
-    th = 0.068
-    _add_box_to_bm(bm_stone, (0.0, -0.001, th * 0.5), (tw, tw, th))
+    _add_box_to_bm(bm_stone, (0.0, -0.001, tower_h * 0.5), (tw, tw, tower_h))
+    # Horizontal Gothic gallery cornices on the tower
+    for bz in (0.028, 0.044, 0.055, tower_h):
+        _add_box_to_bm(bm_stone, (0.0, -0.001, bz), (tw + 0.0018, tw + 0.0018, 0.0014))
 
     # Cantilevered Glockenspiel bay / balcony facing Marienplatz (-Y)
-    _add_box_to_bm(bm_stone, (0.0, -tw * 0.62, 0.036), (0.0085, 0.0045, 0.013))
-    # Glowing golden Glockenspiel alcove
-    _add_box_to_bm(bm_win, (0.0, -tw * 0.84, 0.036), (0.0056, 0.0010, 0.0085))
-    # Ornate stone canopy over Glockenspiel
-    _add_gable_roof_to_bm(bm_stone, (0.0, -tw * 0.62, 0.0425), 0.0092, 0.0052, 0.0055)
-    _add_gable_roof_to_bm(bm_snow, (0.0, -tw * 0.62, 0.0432), 0.0094, 0.0054, 0.0055)
+    _add_box_to_bm(bm_stone, (0.0, -tw * 0.62, 0.034), (0.0078, 0.0042, 0.012))
+    _add_box_to_bm(bm_win, (0.0, -tw * 0.84, 0.034), (0.0052, 0.0009, 0.0080))
+    _add_gable_roof_to_bm(bm_stone, (0.0, -tw * 0.62, 0.040), 0.0084, 0.0048, 0.0050)
+    _add_gable_roof_to_bm(bm_snow, (0.0, -tw * 0.62, 0.0406), 0.0086, 0.0050, 0.0050)
 
-    # Illuminated circular clock faces on all 4 sides of tower with proper planar dial UVs
-    clock_z = 0.056
-    clock_r = 0.0032
-    uv_clock = bm_clock.loops.layers.uv.verify()
-    for ang in (0.0, math.pi * 0.5, math.pi, math.pi * 1.5):
-        cx = math.sin(ang) * (tw * 0.515)
-        cy = -0.001 - math.cos(ang) * (tw * 0.515)
-        # Create a clean circular dial disk facing outward with exact [0..1] planar UVs
-        segs = 20
-        rot_m = Matrix.Translation((cx, cy, clock_z)) @ Matrix.Rotation(ang, 4, "Z")
-        center_v = bm_clock.verts.new(rot_m @ Vector((0.0, -0.0004, 0.0)))
-        rim_vs = []
-        for si in range(segs):
-            th = (2.0 * math.pi * si) / segs
-            rim_vs.append(bm_clock.verts.new(rot_m @ Vector((clock_r * math.cos(th), -0.0004, clock_r * math.sin(th)))))
-        for si in range(segs):
-            sj = (si + 1) % segs
-            f = bm_clock.faces.new((center_v, rim_vs[sj], rim_vs[si]))
-            th_i = (2.0 * math.pi * si) / segs
-            th_j = (2.0 * math.pi * sj) / segs
-            f.loops[0][uv_clock].uv = (0.5, 0.5)
-            f.loops[1][uv_clock].uv = (0.5 + 0.49 * math.cos(th_j), 0.5 + 0.49 * math.sin(th_j))
-            f.loops[2][uv_clock].uv = (0.5 + 0.49 * math.cos(th_i), 0.5 + 0.49 * math.sin(th_i))
-        # Brass clock rim bezel
-        _add_cylinder_to_bm(
-            bm_gold,
-            (cx, cy, clock_z),
-            0.0036,
-            0.0036,
-            0.0006,
-            segments=20,
-            rot=(math.pi * 0.5, 0.0, ang),
-        )
+    # Illuminated circular golden-rimmed clock faces on all 4 sides of tower
+    clock_z = 0.050
+    for c_ang in (0.0, math.pi * 0.5, math.pi, math.pi * 1.5):
+        cx = math.sin(c_ang) * (tw * 0.515)
+        cy = -0.001 - math.cos(c_ang) * (tw * 0.515)
+        _add_clock_dial_to_bm(bm_clock, bm_gold, (cx, cy, clock_z), 0.0029, c_ang)
 
-    # Tower crown cornice & 4 corner Neo-Gothic pinnacles
-    _add_box_to_bm(bm_stone, (0.0, -0.001, th + 0.001), (tw + 0.0022, tw + 0.0022, 0.0024))
+    # Ornate Neo-Gothic tower crown: 4 tall corner pinnacles + octagonal lantern stage
     for sx in (-tw * 0.52, tw * 0.52):
         for sy in (-tw * 0.52, tw * 0.52):
-            _add_cylinder_to_bm(bm_stone, (sx, -0.001 + sy, th + 0.007), 0.0014, 0.0002, 0.011, segments=6)
+            _add_cylinder_to_bm(bm_stone, (sx, -0.001 + sy, tower_h + 0.0065), 0.0014, 0.0002, 0.012, segments=6)
 
-    # Tall slender copper-patina Rathaus spire + golden Münchner Kindl finial
-    _add_cylinder_to_bm(bm_copper, (0.0, -0.001, th + 0.013), 0.0046, 0.0006, 0.025, segments=8)
-    _add_cylinder_to_bm(bm_gold, (0.0, -0.001, th + 0.027), 0.0010, 0.0003, 0.004, segments=8)
+    # Octagonal limestone upper belfry lantern with glowing lancet slits
+    _add_cylinder_to_bm(bm_stone, (0.0, -0.001, tower_h + 0.006), 0.0044, 0.0038, 0.011, segments=8)
+    for lang in (0.0, math.pi * 0.5, math.pi, math.pi * 1.5):
+        lx = math.sin(lang) * 0.0041
+        ly = -0.001 - math.cos(lang) * 0.0041
+        _add_box_to_bm(bm_win, (lx, ly, tower_h + 0.006), (0.0012, 0.0012, 0.0055))
+
+    # Tall slender lacy Neo-Gothic spire + golden Münchner Kindl finial (strictly using tower_h!)
+    _add_cylinder_to_bm(bm_stone, (0.0, -0.001, tower_h + 0.019), 0.0036, 0.0005, 0.017, segments=8)
+    _add_cylinder_to_bm(bm_copper, (0.0, -0.001, tower_h + 0.025), 0.0014, 0.0003, 0.008, segments=8)
+    _add_cylinder_to_bm(bm_gold, (0.0, -0.001, tower_h + 0.0305), 0.0008, 0.0002, 0.0035, segments=8)
 
     for bm in (bm_stone, bm_arch, bm_slate, bm_snow, bm_copper, bm_win, bm_clock, bm_gold):
         bmesh.ops.transform(bm, matrix=xform, verts=bm.verts)
@@ -615,7 +688,6 @@ def build_neues_rathaus(mats: dict, col: bpy.types.Collection):
     _create_mesh_obj("Rathaus_CopperSpire", bm_copper, mats["copper_patina"], col, smooth=False, uv_scale=30.0)
     _create_mesh_obj("Rathaus_Windows", bm_win, mats["window_glow"], col, smooth=False)
 
-    # Create clock faces mesh preserving our exact circular dial UVs!
     bmesh.ops.recalc_face_normals(bm_clock, faces=bm_clock.faces)
     clock_mesh = bpy.data.meshes.new("Rathaus_ClockFaces")
     bm_clock.to_mesh(clock_mesh)
@@ -628,11 +700,222 @@ def build_neues_rathaus(mats: dict, col: bpy.types.Collection):
 
 
 # ---------------------------------------------------------------------------
+# 4b. St. Peter ("Alter Peter", Iconic Front-Left Munich Landmark!)
+# ---------------------------------------------------------------------------
+
+def build_alter_peter(mats: dict, col: bpy.types.Collection):
+    """Build Munich's beloved St. Peter ('Alter Peter') in the front-left foreground
+    matching the reference panorama: warm cream/ochre square tower, observation gallery,
+    vivid green copper-patina clock hood with large golden-rimmed clock faces on all 4 sides,
+    open arched copper lantern belfry, bulbous copper cupola, and slender needle spire
+    with golden orb & cross!"""
+    root_x, root_y, root_z = -0.035, -0.017, GROUND_Z + 0.001
+    rot_z = math.radians(-22.0)
+    xform = Matrix.Translation((root_x, root_y, root_z)) @ Matrix.Rotation(rot_z, 4, "Z")
+
+    bm_cream = bmesh.new()
+    bm_ochre = bmesh.new()
+    bm_iron = bmesh.new()
+    bm_copper = bmesh.new()
+    bm_clock = bmesh.new()
+    bm_gold = bmesh.new()
+    bm_win = bmesh.new()
+    bm_arch = bmesh.new()
+
+    tw = 0.0108
+    shaft_h = 0.036
+
+    # Warm cream/ochre plastered square tower shaft with architectural moldings
+    _add_box_to_bm(bm_cream, (0.0, 0.0, shaft_h * 0.5), (tw, tw, shaft_h))
+    # Subtle recessed arched windows on shaft
+    for w_ang in (0.0, math.pi * 0.5, math.pi, math.pi * 1.5):
+        wx = math.sin(w_ang) * (tw * 0.505)
+        wy = -math.cos(w_ang) * (tw * 0.505)
+        for wz in (0.012, 0.023):
+            _add_box_to_bm(bm_win, (wx, wy, wz), (0.0018, 0.0007, 0.0038), rot_z=w_ang)
+    # Warm ochre cornice bands & corner quoins near top of shaft
+    for bz in (0.017, 0.028, shaft_h - 0.0015):
+        _add_box_to_bm(bm_ochre, (0.0, 0.0, bz), (tw + 0.0014, tw + 0.0014, 0.0014))
+
+    # Wrought-iron observation gallery balustrade encircling the top of the square tower
+    gal_z = shaft_h + 0.0012
+    gal_w = tw + 0.0022
+    for sy in (-gal_w * 0.5, gal_w * 0.5):
+        _add_box_to_bm(bm_iron, (0.0, sy, gal_z), (gal_w, 0.00045, 0.0018))
+    for sx in (-gal_w * 0.5, gal_w * 0.5):
+        _add_box_to_bm(bm_iron, (sx, 0.0, gal_z), (0.00045, gal_w, 0.0018))
+
+    # Vivid green copper-patina sloped clock hood (tapered square pyramid frustum)
+    hood_h = 0.0105
+    hood_z = shaft_h + 0.0004
+    _add_cylinder_to_bm(bm_copper, (0.0, 0.0, hood_z + hood_h * 0.5), tw * 0.72, tw * 0.42, hood_h, segments=4, rot=(0.0, 0.0, math.pi * 0.25))
+
+    # Large iconic golden-rimmed clock faces on all 4 sides of the copper hood!
+    clock_z = hood_z + hood_h * 0.45
+    for c_ang in (0.0, math.pi * 0.5, math.pi, math.pi * 1.5):
+        cx = math.sin(c_ang) * (tw * 0.44)
+        cy = -math.cos(c_ang) * (tw * 0.44)
+        _add_clock_dial_to_bm(bm_clock, bm_gold, (cx, cy, clock_z), 0.0033, c_ang)
+
+    # Open arched green copper-patina lantern belfry (8 slender pillars + dark interior)
+    lantern_z = hood_z + hood_h
+    lantern_h = 0.0095
+    lantern_r = 0.0033
+    # Dark interior core recessed inside the open lantern arches
+    _add_cylinder_to_bm(bm_arch, (0.0, 0.0, lantern_z + lantern_h * 0.5), lantern_r * 0.58, lantern_r * 0.58, lantern_h * 0.92, segments=8)
+    # 8 copper lantern pillars around perimeter
+    for pi in range(8):
+        pang = (2.0 * math.pi * pi) / 8.0
+        px = lantern_r * math.cos(pang)
+        py = lantern_r * math.sin(pang)
+        _add_cylinder_to_bm(bm_copper, (px, py, lantern_z + lantern_h * 0.5), 0.00055, 0.00050, lantern_h, segments=6)
+    # Top cornice ring of lantern
+    _add_cylinder_to_bm(bm_copper, (0.0, 0.0, lantern_z + lantern_h), lantern_r * 1.18, lantern_r * 1.15, 0.0012, segments=12)
+
+    # Tall slender green copper-patina needle spire above the cupola (cupola added as lathe below!)
+    cupola_z = lantern_z + lantern_h + 0.0004
+    cupola_h = 0.0095
+    spire_z = cupola_z + cupola_h - 0.001
+    spire_h = 0.0205
+    _add_cylinder_to_bm(bm_copper, (0.0, 0.0, spire_z + spire_h * 0.5), 0.0021, 0.00035, spire_h, segments=10)
+
+    # Golden finial sphere + ornate golden cross at the tip of Alter Peter!
+    orb_z = spire_z + spire_h + 0.0006
+    bmesh.ops.create_icosphere(bm_gold, subdivisions=2, radius=0.00105, matrix=Matrix.Translation((0.0, 0.0, orb_z)))
+    _add_box_to_bm(bm_gold, (0.0, 0.0, orb_z + 0.0028), (0.00045, 0.00045, 0.0044))
+    _add_box_to_bm(bm_gold, (0.0, 0.0, orb_z + 0.0036), (0.0022, 0.00045, 0.00045))
+    _add_box_to_bm(bm_gold, (0.0, 0.0, orb_z + 0.0024), (0.0015, 0.00045, 0.00045))
+
+    for bm in (bm_cream, bm_ochre, bm_iron, bm_copper, bm_clock, bm_gold, bm_win, bm_arch):
+        bmesh.ops.transform(bm, matrix=xform, verts=bm.verts)
+
+    _create_mesh_obj("AlterPeter_TowerCream", bm_cream, mats["plaster_cream"], col, smooth=False, uv_scale=32.0)
+    _create_mesh_obj("AlterPeter_TrimOchre", bm_ochre, mats["plaster_ochre"], col, smooth=False, uv_scale=32.0)
+    _create_mesh_obj("AlterPeter_Balustrade", bm_iron, mats["iron"], col, smooth=False)
+    _create_mesh_obj("AlterPeter_CopperSpire", bm_copper, mats["copper_patina"], col, smooth=False, uv_scale=35.0)
+    _create_mesh_obj("AlterPeter_Windows", bm_win, mats["window_glow"], col, smooth=False)
+    _create_mesh_obj("AlterPeter_LanternRecess", bm_arch, mats["gothic_arch_dark"], col, smooth=False)
+    _create_mesh_obj("AlterPeter_GoldCross", bm_gold, mats["gold_bright"], col, smooth=True)
+
+    bmesh.ops.recalc_face_normals(bm_clock, faces=bm_clock.faces)
+    ap_clock_mesh = bpy.data.meshes.new("AlterPeter_ClockFaces")
+    bm_clock.to_mesh(ap_clock_mesh)
+    bm_clock.free()
+    ap_clock_obj = bpy.data.objects.new("AlterPeter_ClockFaces", ap_clock_mesh)
+    ap_clock_obj.data.materials.append(mats["clock_face"])
+    col.objects.link(ap_clock_obj)
+
+    # Bulbous emerald-green copper cupola (lathed profile between lantern and needle spire)
+    cupola_profile = [
+        (0.0036, 0.0000),
+        (0.0044, 0.0018),
+        (0.0046, 0.0038),
+        (0.0039, 0.0058),
+        (0.0028, 0.0076),
+        (0.0021, 0.0095),
+    ]
+    cupola_world = xform @ Vector((0.0, 0.0, cupola_z))
+    _make_lathe_mesh(
+        "AlterPeter_CopperCupola",
+        cupola_profile,
+        20,
+        mats["copper_patina"],
+        col,
+        smooth=True,
+        cap_bottom=True,
+        cap_top=True,
+        uv_scale=40.0,
+        location=cupola_world,
+    )
+
+
+# ---------------------------------------------------------------------------
+# 4c. Munich Altstadt Townhouses (Curving Historic Bavarian City Block)
+# ---------------------------------------------------------------------------
+
+def build_altstadt_townhouses(mats: dict, col: bpy.types.Collection):
+    """Build 6 charming miniature historic Bavarian Altstadt townhouses curving around
+    the back and sides of Marienplatz (warm ochre, cream, dusty terracotta-rose facades,
+    pitched snow-dusted terracotta-red tile roofs, warm glowing windows)."""
+    # (x, y, rot_deg, width, depth, height, roof_h, plaster_key)
+    houses = [
+        (-0.043,  0.004, -76.0, 0.0145, 0.0105, 0.0185, 0.0085, "plaster_ochre"),
+        (-0.036,  0.034, -36.0, 0.0140, 0.0100, 0.0175, 0.0080, "plaster_cream"),
+        (-0.004,  0.038,   2.0, 0.0155, 0.0105, 0.0205, 0.0092, "plaster_rose"),
+        ( 0.031,  0.036,  32.0, 0.0140, 0.0100, 0.0180, 0.0082, "plaster_cream"),
+        ( 0.044,  0.010,  78.0, 0.0145, 0.0105, 0.0190, 0.0088, "plaster_ochre"),
+        ( 0.041, -0.016, 114.0, 0.0135, 0.0098, 0.0165, 0.0078, "plaster_rose"),
+    ]
+
+    bm_by_plaster = {
+        "plaster_ochre": bmesh.new(),
+        "plaster_cream": bmesh.new(),
+        "plaster_rose": bmesh.new(),
+    }
+    bm_roof = bmesh.new()
+    bm_snow = bmesh.new()
+    bm_win = bmesh.new()
+
+    for hx, hy, hrot_deg, hw, hd, hh, hrh, pkey in houses:
+        m = Matrix.Translation((hx, hy, GROUND_Z + 0.0012)) @ Matrix.Rotation(math.radians(hrot_deg), 4, "Z")
+
+        bm_tmp = bmesh.new()
+        _add_box_to_bm(bm_tmp, (0.0, 0.0, hh * 0.5), (hw, hd, hh))
+        # Subtle cornice trim
+        _add_box_to_bm(bm_tmp, (0.0, 0.0, hh - 0.0008), (hw + 0.0008, hd + 0.0008, 0.0012))
+        bmesh.ops.transform(bm_tmp, matrix=m, verts=bm_tmp.verts)
+        target_bm = bm_by_plaster[pkey]
+        vmap = {v: target_bm.verts.new(v.co) for v in bm_tmp.verts}
+        for f in bm_tmp.faces:
+            target_bm.faces.new([vmap[v] for v in f.verts])
+        bm_tmp.free()
+
+        # Pitched terracotta-red tile roof (ridge along X -> rot_z = pi/2)
+        bm_r = bmesh.new()
+        _add_gable_roof_to_bm(bm_r, (0.0, 0.0, hh), hd + 0.0014, hw + 0.0010, hrh, rot_z=math.pi * 0.5)
+        bmesh.ops.transform(bm_r, matrix=m, verts=bm_r.verts)
+        vmap = {v: bm_roof.verts.new(v.co) for v in bm_r.verts}
+        for f in bm_r.faces:
+            bm_roof.faces.new([vmap[v] for v in f.verts])
+        bm_r.free()
+
+        # Snow dusting along roof ridge & eaves (keeps terracotta tiles visible!)
+        bm_s = bmesh.new()
+        _add_box_to_bm(bm_s, (0.0, 0.0, hh + hrh + 0.0002), (hw + 0.0006, 0.0020, 0.0012))
+        for sy_s in (-1.0, 1.0):
+            _add_box_to_bm(bm_s, (0.0, sy_s * (hd * 0.5 + 0.0004), hh + 0.0005), (hw + 0.0008, 0.0018, 0.0011))
+        bmesh.ops.transform(bm_s, matrix=m, verts=bm_s.verts)
+        vmap = {v: bm_snow.verts.new(v.co) for v in bm_s.verts}
+        for f in bm_s.faces:
+            bm_snow.faces.new([vmap[v] for v in f.verts])
+        bm_s.free()
+
+        # Warm glowing windows on front (-Y) and back (+Y)
+        bm_w = bmesh.new()
+        for wx in (-hw * 0.28, 0.0, hw * 0.28):
+            for wz in (hh * 0.34, hh * 0.70):
+                _add_box_to_bm(bm_w, (wx, -hd * 0.506, wz), (0.0020, 0.0006, 0.0030))
+                _add_box_to_bm(bm_w, (wx,  hd * 0.506, wz), (0.0018, 0.0006, 0.0028))
+        bmesh.ops.transform(bm_w, matrix=m, verts=bm_w.verts)
+        vmap = {v: bm_win.verts.new(v.co) for v in bm_w.verts}
+        for f in bm_w.faces:
+            bm_win.faces.new([vmap[v] for v in f.verts])
+        bm_w.free()
+
+    _create_mesh_obj("Altstadt_HousesOchre", bm_by_plaster["plaster_ochre"], mats["plaster_ochre"], col, smooth=False, uv_scale=30.0)
+    _create_mesh_obj("Altstadt_HousesCream", bm_by_plaster["plaster_cream"], mats["plaster_cream"], col, smooth=False, uv_scale=30.0)
+    _create_mesh_obj("Altstadt_HousesRose", bm_by_plaster["plaster_rose"], mats["plaster_rose"], col, smooth=False, uv_scale=30.0)
+    _create_mesh_obj("Altstadt_TerracottaRoofs", bm_roof, mats["terracotta_roof"], col, smooth=False, uv_scale=42.0)
+    _create_mesh_obj("Altstadt_RoofSnow", bm_snow, mats["snow"], col, smooth=False, uv_scale=25.0)
+    _create_mesh_obj("Altstadt_Windows", bm_win, mats["window_glow"], col, smooth=False)
+
+
+# ---------------------------------------------------------------------------
 # 5. Mariensäule (Golden Marian Column in Center of Marienplatz)
 # ---------------------------------------------------------------------------
 
 def build_mariensaeule(mats: dict, col: bpy.types.Collection):
-    cx, cy, cz = 0.000, -0.011, GROUND_Z + 0.0018
+    cx, cy, cz = 0.003, -0.012, GROUND_Z + 0.0018
 
     # Stepped marble pedestal + fluted column
     bm_marble = bmesh.new()
@@ -669,11 +952,11 @@ def build_mariensaeule(mats: dict, col: bpy.types.Collection):
 # ---------------------------------------------------------------------------
 
 def build_christmas_tree(mats: dict, col: bpy.types.Collection):
-    tx, ty, tz = -0.024, -0.015, GROUND_Z + 0.0015
+    tx, ty, tz = -0.014, -0.023, GROUND_Z + 0.0015
     rng = random.Random(42)
 
     bm_trunk = bmesh.new()
-    _add_cylinder_to_bm(bm_trunk, (tx, ty, tz + 0.004), 0.0022, 0.0016, 0.008, segments=10)
+    _add_cylinder_to_bm(bm_trunk, (tx, ty, tz + 0.004), 0.0020, 0.0014, 0.008, segments=10)
     _create_mesh_obj("ChristmasTree_Trunk", bm_trunk, mats["timber"], col, smooth=True)
 
     bm_pine = bmesh.new()
@@ -683,12 +966,13 @@ def build_christmas_tree(mats: dict, col: bpy.types.Collection):
     bm_gold_orb = bmesh.new()
 
     tiers = [
-        (0.008, 0.0135, 0.0110),
-        (0.015, 0.0115, 0.0105),
-        (0.022, 0.0094, 0.0095),
-        (0.028, 0.0074, 0.0088),
-        (0.034, 0.0052, 0.0078),
-        (0.039, 0.0032, 0.0065),
+        (0.007, 0.0122, 0.0095),
+        (0.013, 0.0106, 0.0092),
+        (0.019, 0.0090, 0.0086),
+        (0.024, 0.0074, 0.0080),
+        (0.029, 0.0058, 0.0074),
+        (0.034, 0.0042, 0.0066),
+        (0.038, 0.0028, 0.0058),
     ]
     for idx, (z_off, rad, h) in enumerate(tiers):
         _add_cylinder_to_bm(bm_pine, (tx, ty, tz + z_off + h * 0.5), rad, rad * 0.14, h, segments=14)
@@ -702,17 +986,17 @@ def build_christmas_tree(mats: dict, col: bpy.types.Collection):
             r_orb = rad * 0.88
             ox = tx + r_orb * math.cos(ang)
             oy = ty + r_orb * math.sin(ang)
-            oz = tz + z_off + 0.0016 + rng.uniform(-0.0008, 0.0012)
+            oz = tz + z_off + 0.0015 + rng.uniform(-0.0007, 0.0011)
             if i % 3 == 0:
-                bmesh.ops.create_icosphere(bm_red, subdivisions=1, radius=0.00115, matrix=Matrix.Translation((ox, oy, oz)))
+                bmesh.ops.create_icosphere(bm_red, subdivisions=1, radius=0.00105, matrix=Matrix.Translation((ox, oy, oz)))
             elif i % 3 == 1:
-                bmesh.ops.create_icosphere(bm_gold_orb, subdivisions=1, radius=0.00110, matrix=Matrix.Translation((ox, oy, oz)))
+                bmesh.ops.create_icosphere(bm_gold_orb, subdivisions=1, radius=0.00100, matrix=Matrix.Translation((ox, oy, oz)))
             else:
-                bmesh.ops.create_icosphere(bm_lights, subdivisions=1, radius=0.00085, matrix=Matrix.Translation((ox, oy, oz)))
+                bmesh.ops.create_icosphere(bm_lights, subdivisions=1, radius=0.00080, matrix=Matrix.Translation((ox, oy, oz)))
 
     # Glowing golden star on top of the Christmas tree
-    star_z = tz + 0.0465
-    bmesh.ops.create_icosphere(bm_lights, subdivisions=1, radius=0.0022, matrix=Matrix.Translation((tx, ty, star_z)))
+    star_z = tz + 0.0445
+    bmesh.ops.create_icosphere(bm_lights, subdivisions=1, radius=0.0020, matrix=Matrix.Translation((tx, ty, star_z)))
 
     _create_mesh_obj("ChristmasTree_Foliage", bm_pine, mats["pine"], col, smooth=False)
     _create_mesh_obj("ChristmasTree_SnowDust", bm_snow, mats["snow"], col, smooth=True)
@@ -727,10 +1011,10 @@ def build_christmas_tree(mats: dict, col: bpy.types.Collection):
 
 def build_christkindlmarkt(mats: dict, col: bpy.types.Collection):
     stalls = [
-        (0.025, -0.015, math.radians(150.0)),
-        (0.036, 0.001, math.radians(105.0)),
-        (-0.037, -0.001, math.radians(-80.0)),
-        (0.012, -0.030, math.radians(175.0)),
+        ( 0.022, -0.015, math.radians(145.0)),
+        ( 0.029, -0.001, math.radians(102.0)),
+        (-0.020, -0.002, math.radians(-78.0)),
+        ( 0.009, -0.031, math.radians(176.0)),
     ]
 
     bm_timber = bmesh.new()
@@ -817,10 +1101,10 @@ def build_glass_dome(mats: dict, col: bpy.types.Collection):
 # 9. Act 2: Snowflakes Inside the Glass Dome (~200 low-poly octahedrons)
 # ---------------------------------------------------------------------------
 
-def build_snowflakes(mats: dict, col: bpy.types.Collection, count: int = 200) -> list:
-    """Create ~200 lightweight snowflakes sharing a single 8-tri octahedron mesh."""
+def build_snowflakes(mats: dict, col: bpy.types.Collection, count: int = 460) -> list:
+    """Create ~460 varied-size lightweight snowflakes sharing a single 8-tri octahedron mesh."""
     bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.00135)
+    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.00130)
     # Slightly flatten into a crisp crystalline snowflake disc/octahedron
     for v in bm.verts:
         v.co.z *= 0.55
@@ -845,7 +1129,14 @@ def build_snowflakes(mats: dict, col: bpy.types.Collection, count: int = 200) ->
 
         obj = bpy.data.objects.new(f"Snowflake_{i:03d}", shared_mesh)
         obj.location = (x, y, z)
-        scale = rng.uniform(0.65, 1.30)
+        # Varied sizes: fine snow dust (45%), medium flakes (38%), soft larger flakes (17%)
+        tier_roll = rng.random()
+        if tier_roll < 0.45:
+            scale = rng.uniform(0.45, 0.78)
+        elif tier_roll < 0.83:
+            scale = rng.uniform(0.80, 1.20)
+        else:
+            scale = rng.uniform(1.22, 1.62)
         obj.scale = (scale, scale, scale)
         obj.rotation_euler = (rng.uniform(0, 6.28), rng.uniform(0, 6.28), rng.uniform(0, 6.28))
         col.objects.link(obj)
@@ -1100,12 +1391,14 @@ def build_complete_scene() -> dict:
     build_snow_ground(mats, col_diorama)
     build_frauenkirche(mats, col_diorama)
     build_neues_rathaus(mats, col_diorama)
+    build_alter_peter(mats, col_diorama)
+    build_altstadt_townhouses(mats, col_diorama)
     build_mariensaeule(mats, col_diorama)
     build_christmas_tree(mats, col_diorama)
     build_christkindlmarkt(mats, col_diorama)
     build_glass_dome(mats, col_globe)
 
-    snowflakes = build_snowflakes(mats, col_snow, count=220)
+    snowflakes = build_snowflakes(mats, col_snow, count=460)
     gift_parts = build_gift_box(mats, col_gift)
     setup_studio_render_rig(col_studio)
 

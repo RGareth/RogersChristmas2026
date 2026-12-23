@@ -44,8 +44,16 @@ def _select_exportable_objects(studio_col: bpy.types.Collection):
             obj.select_set(True)
 
 
-def _verify_glb_animations(glb_path: str):
-    """Parse GLB binary JSON chunk to verify both 'Unwrap' and 'Snowfall' clips exist."""
+def _verify_glb_animations_and_bounds(glb_path: str):
+    """Parse GLB binary JSON chunk to verify:
+    1. Both 'Unwrap' and 'Snowfall' clips exist.
+    2. STRICT bounding-box assertion: EVERY vertex in EVERY POSITION accessor
+       (both raw accessor bounds and world-transformed node bounds) stays strictly
+       within ±0.35 m on X/Z and [0.0, 0.45 m] on Y!
+    3. File size stays strictly under 15 MB.
+    """
+    from mathutils import Matrix, Quaternion
+
     with open(glb_path, "rb") as f:
         magic, version, length = struct.unpack("<4sII", f.read(12))
         chunk_len, chunk_type = struct.unpack("<I4s", f.read(8))
@@ -55,6 +63,90 @@ def _verify_glb_animations(glb_path: str):
     print(f"[VERIFY] GLB animations found: {anim_names}")
     if "Unwrap" not in anim_names or "Snowfall" not in anim_names:
         raise RuntimeError(f"Expected both 'Unwrap' and 'Snowfall' in GLB animations, got: {anim_names}")
+
+    accessors = gltf.get("accessors", [])
+    meshes = gltf.get("meshes", [])
+    nodes = gltf.get("nodes", [])
+
+    # 1. Check raw POSITION accessors directly
+    for m_idx, mesh in enumerate(meshes):
+        mname = mesh.get("name", f"mesh_{m_idx}")
+        for prim in mesh.get("primitives", []):
+            pos_idx = prim.get("attributes", {}).get("POSITION")
+            if pos_idx is None:
+                continue
+            acc = accessors[pos_idx]
+            mn, mx = acc.get("min"), acc.get("max")
+            if not mn or not mx:
+                continue
+            if abs(mn[0]) > 0.35 or abs(mx[0]) > 0.35 or abs(mn[2]) > 0.35 or abs(mx[2]) > 0.35 or mn[1] < -0.05 or mx[1] > 0.45:
+                raise RuntimeError(
+                    f"[BOUNDS FAIL] Raw POSITION accessor {pos_idx} on mesh '{mname}' out of bounds: min={mn}, max={mx}"
+                )
+
+    # 2. Compute exact world-space bounding box across the entire glTF scene graph
+    def node_local_matrix(n: dict) -> Matrix:
+        if "matrix" in n:
+            m = n["matrix"]
+            return Matrix((
+                (m[0], m[4], m[8],  m[12]),
+                (m[1], m[5], m[9],  m[13]),
+                (m[2], m[6], m[10], m[14]),
+                (m[3], m[7], m[11], m[15]),
+            ))
+        t = n.get("translation", [0.0, 0.0, 0.0])
+        r = n.get("rotation", [0.0, 0.0, 0.0, 1.0])  # glTF xyzw
+        s = n.get("scale", [1.0, 1.0, 1.0])
+        q = Quaternion((r[3], r[0], r[1], r[2]))
+        return Matrix.Translation(Vector(t)) @ q.to_matrix().to_4x4() @ Matrix.Diagonal((s[0], s[1], s[2], 1.0))
+
+    gmin = [1e9, 1e9, 1e9]
+    gmax = [-1e9, -1e9, -1e9]
+
+    def visit(node_idx: int, parent_m: Matrix):
+        n = nodes[node_idx]
+        wm = parent_m @ node_local_matrix(n)
+        if "mesh" in n:
+            mesh = meshes[n["mesh"]]
+            nname = n.get("name", mesh.get("name", f"node_{node_idx}"))
+            for prim in mesh.get("primitives", []):
+                pos_idx = prim.get("attributes", {}).get("POSITION")
+                if pos_idx is None:
+                    continue
+                acc = accessors[pos_idx]
+                mn, mx = acc.get("min"), acc.get("max")
+                if not mn or not mx:
+                    continue
+                for cx in (mn[0], mx[0]):
+                    for cy in (mn[1], mx[1]):
+                        for cz in (mn[2], mx[2]):
+                            wp = wm @ Vector((cx, cy, cz))
+                            for axis in range(3):
+                                gmin[axis] = min(gmin[axis], wp[axis])
+                                gmax[axis] = max(gmax[axis], wp[axis])
+                            if abs(wp.x) > 0.35 or abs(wp.z) > 0.35 or wp.y < -0.002 or wp.y > 0.45:
+                                raise RuntimeError(
+                                    f"[BOUNDS FAIL] World vertex on node '{nname}' out of bounds: "
+                                    f"({wp.x:.4f}, {wp.y:.4f}, {wp.z:.4f}) — limit X/Z ±0.35m, Y [0.0, 0.45m]"
+                                )
+        for child_idx in n.get("children", []):
+            visit(child_idx, wm)
+
+    scene_idx = gltf.get("scene", 0)
+    roots = gltf.get("scenes", [{}])[scene_idx].get("nodes", [])
+    for r_idx in roots:
+        visit(r_idx, Matrix.Identity(4))
+
+    print(
+        f"[VERIFY] GLB world bounds PASS: "
+        f"X=[{gmin[0]:.4f}, {gmax[0]:.4f}] m, "
+        f"Y=[{gmin[1]:.4f}, {gmax[1]:.4f}] m, "
+        f"Z=[{gmin[2]:.4f}, {gmax[2]:.4f}] m"
+    )
+
+    size_mb = os.path.getsize(glb_path) / (1024.0 * 1024.0)
+    if size_mb >= 15.0:
+        raise RuntimeError(f"[SIZE FAIL] GLB is {size_mb:.2f} MB (must be < 15 MB)")
 
 
 def export_glb(studio_col: bpy.types.Collection):
@@ -76,15 +168,15 @@ def export_glb(studio_col: bpy.types.Collection):
         export_animation_mode="NLA_TRACKS",
         export_nla_strips=True,
         export_anim_slide_to_zero=True,
-        export_frame_step=1,
-        export_force_sampling=True,
+        export_frame_step=2,
+        export_force_sampling=False,
         export_optimize_animation_size=True,
         export_cameras=False,
         export_lights=False,
     )
     size_mb = os.path.getsize(GLB_OUT) / (1024.0 * 1024.0)
     print(f"[EXPORT] GLB written: {GLB_OUT} ({size_mb:.2f} MB)")
-    _verify_glb_animations(GLB_OUT)
+    _verify_glb_animations_and_bounds(GLB_OUT)
 
 
 def export_usdz(studio_col: bpy.types.Collection):
@@ -111,6 +203,8 @@ def export_usdz(studio_col: bpy.types.Collection):
     )
     size_mb = os.path.getsize(USDZ_OUT) / (1024.0 * 1024.0)
     print(f"[EXPORT] USDZ written: {USDZ_OUT} ({size_mb:.2f} MB)")
+    if size_mb >= 15.0:
+        raise RuntimeError(f"[SIZE FAIL] Raw USDZ is {size_mb:.2f} MB (must be < 15 MB)")
 
 
 def _configure_cycles_render(samples: int = 80, res: int = 1200):

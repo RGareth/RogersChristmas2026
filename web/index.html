@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#160c09" />
-  <meta name="description" content="Frohe Weihnachten from Munich — unwrap a 3D Bavarian Christmas Snow Globe in Augmented Reality on iPhone, iPad, Apple Vision Pro, and Android." />
+  <meta name="theme-color" content="#071712" />
+  <meta name="description" content="Frohe Weihnachten aus München — unwrap a 3D Bavarian Christmas Snow Globe in Augmented Reality on iPhone, iPad, Apple Vision Pro, and Android." />
 
   <!-- Open Graph / Social Sharing -->
-  <meta property="og:title" content="Frohe Weihnachten from Munich · Christmas Snow Globe AR" />
+  <meta property="og:title" content="Munich Christmas Snow Globe · Frohe Weihnachten" />
   <meta property="og:description" content="Tap to unwrap a festive Munich Christkindlmarkt snow globe in your room with spatial Christmas music — from Family Rogers." />
   <meta property="og:type" content="website" />
   <meta property="og:image" content="assets/poster.webp" />
 
-  <title>Frohe Weihnachten from Munich · Christmas Snow Globe</title>
+  <title>Munich Christmas Snow Globe · Münchner Christkindlmarkt 2026</title>
 
   <link rel="preconnect" href="https://ajax.googleapis.com" crossorigin />
   <link rel="stylesheet" href="styles.css" />
@@ -21,40 +21,44 @@
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
 </head>
 <body>
-  <!-- Twinkling Christkindlmarkt warm amber fairy-light garland -->
+  <!-- Delicate champagne-gold fairy-light string accent -->
   <div class="fairy-garland" aria-hidden="true">
-    <svg class="garland-wire" viewBox="0 0 1200 54" preserveAspectRatio="none">
-      <path d="M0,6 Q150,42 300,12 T600,14 T900,12 T1200,6" fill="none" stroke="rgba(232,190,102,0.34)" stroke-width="1.5" />
+    <svg class="garland-wire" viewBox="0 0 1200 44" preserveAspectRatio="none">
+      <path d="M0,4 Q150,34 300,10 T600,12 T900,10 T1200,4" fill="none" stroke="rgba(230,195,112,0.28)" stroke-width="1.25" />
     </svg>
     <div class="garland-bulbs">
-      <span class="bulb" style="--i:0; --drop:10px;"></span>
-      <span class="bulb" style="--i:1; --drop:22px;"></span>
-      <span class="bulb" style="--i:2; --drop:24px;"></span>
-      <span class="bulb" style="--i:3; --drop:14px;"></span>
-      <span class="bulb" style="--i:4; --drop:20px;"></span>
-      <span class="bulb" style="--i:5; --drop:26px;"></span>
-      <span class="bulb" style="--i:6; --drop:18px;"></span>
-      <span class="bulb" style="--i:7; --drop:13px;"></span>
-      <span class="bulb" style="--i:8; --drop:22px;"></span>
-      <span class="bulb" style="--i:9; --drop:25px;"></span>
-      <span class="bulb" style="--i:10; --drop:15px;"></span>
-      <span class="bulb" style="--i:11; --drop:10px;"></span>
+      <span class="bulb" style="--i:0; --drop:8px;"></span>
+      <span class="bulb" style="--i:1; --drop:18px;"></span>
+      <span class="bulb" style="--i:2; --drop:20px;"></span>
+      <span class="bulb" style="--i:3; --drop:12px;"></span>
+      <span class="bulb" style="--i:4; --drop:17px;"></span>
+      <span class="bulb" style="--i:5; --drop:22px;"></span>
+      <span class="bulb" style="--i:6; --drop:15px;"></span>
+      <span class="bulb" style="--i:7; --drop:11px;"></span>
+      <span class="bulb" style="--i:8; --drop:18px;"></span>
+      <span class="bulb" style="--i:9; --drop:21px;"></span>
+      <span class="bulb" style="--i:10; --drop:13px;"></span>
+      <span class="bulb" style="--i:11; --drop:8px;"></span>
     </div>
   </div>
 
   <!-- Subtle falling snow backdrop -->
   <canvas id="snow-canvas" aria-hidden="true"></canvas>
 
-  <!-- Rock-solid HTML5 Audio elements (unlocked synchronously on tap) -->
+  <!-- Rock-solid HTML5 Audio elements (unlocked synchronously on tap; enhanced with HRTF PannerNode) -->
   <audio id="christmas-audio" src="assets/christmas_loop.mp3" loop playsinline preload="auto"></audio>
   <audio id="shake-audio" src="assets/shake_sfx.mp3" playsinline preload="auto"></audio>
 
   <div class="app-shell">
+    <!-- Centered Editorial Header -->
     <header class="top-bar">
       <div class="brand">
-        <p class="eyebrow">✦ Münchner Christkindlmarkt</p>
+        <p class="eyebrow">
+          <span class="eyebrow-line" aria-hidden="true"></span>
+          <span>Münchner Christkindlmarkt · 2026</span>
+          <span class="eyebrow-line" aria-hidden="true"></span>
+        </p>
         <h1 class="title">Munich Christmas Snow Globe</h1>
-        <p class="subtitle">Unwrap the present · Drag to explore · Shake to swirl the snow</p>
       </div>
       <div class="platform-pill" id="platform-pill" aria-live="polite">
         <span class="platform-dot" aria-hidden="true"></span>
@@ -62,141 +66,160 @@
       </div>
     </header>
 
+    <!-- Hero 2-Column Editorial Layout -->
     <main class="main-layout">
-      <!-- 3D Viewer Stage -->
-      <section class="stage" id="viewer-stage" aria-label="Interactive 3D Munich Christmas Snow Globe">
-        <div class="stage-bokeh" aria-hidden="true"></div>
-        <div class="status-toast" id="status-toast" role="status" aria-live="polite"></div>
+      <!-- Left Column: Hero 3D Stage + Integrated Control Bar -->
+      <section class="stage-card" aria-label="Interactive 3D Munich Christmas Snow Globe">
+        <div class="stage" id="viewer-stage">
+          <div class="stage-spotlight" aria-hidden="true"></div>
+          <div class="status-toast" id="status-toast" role="status" aria-live="polite"></div>
 
-        <model-viewer
-          id="globe-viewer"
-          src="assets/munich-snowglobe.glb"
-          ios-src="assets/munich-snowglobe.usdz"
-          poster="assets/poster.webp"
-          alt="Interactive 3D Munich Christmas Snow Globe emerging from a festive wrapped present, featuring miniature Frauenkirche, Marienplatz, Christmas tree, and falling snow"
-          ar
-          ar-modes="quick-look scene-viewer webxr"
-          ar-scale="auto"
-          ar-placement="floor"
-          camera-controls
-          touch-action="pan-y"
-          shadow-intensity="1.15"
-          shadow-softness="0.85"
-          exposure="1.05"
-          environment-image="neutral"
-          tone-mapping="aces"
-          camera-orbit="0deg 72deg 112%"
-          min-camera-orbit="auto 22deg auto"
-          max-camera-orbit="auto 94deg auto"
-          interaction-prompt="none"
-          reveal="auto"
-        >
-          <!-- Hide default AR button so our unified CTA controls AR on every platform -->
-          <button slot="ar-button" class="hidden-ar-slot" tabindex="-1" aria-hidden="true"></button>
+          <model-viewer
+            id="globe-viewer"
+            src="assets/munich-snowglobe.glb"
+            ios-src="assets/munich-snowglobe.usdz"
+            poster="assets/poster.webp"
+            alt="Interactive 3D Munich Christmas Snow Globe emerging from a festive wrapped present, featuring miniature Frauenkirche, Marienplatz, Christmas tree, and falling snow"
+            ar
+            ar-modes="quick-look scene-viewer webxr"
+            ar-scale="auto"
+            ar-placement="floor"
+            camera-controls
+            touch-action="pan-y"
+            camera-target="0m 0.11m 0m"
+            camera-orbit="18deg 74deg 0.42m"
+            min-camera-orbit="auto 20deg 0.24m"
+            max-camera-orbit="auto 95deg 0.72m"
+            field-of-view="30deg"
+            shadow-intensity="1.15"
+            shadow-softness="0.85"
+            exposure="1.08"
+            environment-image="neutral"
+            tone-mapping="aces"
+            interaction-prompt="none"
+            reveal="auto"
+          >
+            <!-- Hide default AR button so our unified CTA controls AR on every platform -->
+            <button slot="ar-button" class="hidden-ar-slot" tabindex="-1" aria-hidden="true"></button>
 
-          <!-- Sleek gold loading progress indicator -->
-          <div slot="progress-bar" class="progress-wrap" id="progress-wrap">
-            <span class="progress-label" id="progress-label">Preparing your Christmas present…</span>
-            <div class="progress-track">
-              <div class="progress-fill" id="progress-fill"></div>
+            <!-- Sleek champagne-gold loading progress indicator -->
+            <div slot="progress-bar" class="progress-wrap" id="progress-wrap">
+              <span class="progress-label" id="progress-label">Preparing your Christmas present…</span>
+              <div class="progress-track">
+                <div class="progress-fill" id="progress-fill"></div>
+              </div>
             </div>
-          </div>
-        </model-viewer>
+          </model-viewer>
 
-        <!-- Festive Tap-to-Unwrap CTA Overlay (prevents spoilers & unlocks audio synchronously) -->
-        <div class="unwrap-overlay" id="unwrap-overlay">
-          <button type="button" class="unwrap-cta" id="btn-unwrap">
-            <span class="unwrap-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="8" width="18" height="4" rx="1" />
-                <path d="M12 8v13" />
-                <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
-                <path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" />
-              </svg>
+          <!-- Frosted-Gold Tap-to-Unwrap CTA Overlay (frame 0) -->
+          <div class="unwrap-overlay" id="unwrap-overlay">
+            <button type="button" class="unwrap-cta" id="btn-unwrap">
+              <span class="unwrap-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="8" width="18" height="4" rx="1" />
+                  <path d="M12 8v13" />
+                  <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
+                  <path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" />
+                </svg>
+              </span>
+              <span class="unwrap-text">
+                <strong id="btn-unwrap-label">Tap to Unwrap Present</strong>
+                <small>Reveals Munich snow globe &amp; spatial music</small>
+              </span>
+            </button>
+          </div>
+
+          <!-- Direct Apple AR Quick Look anchor (iOS, iPadOS & Apple Vision Pro fallback) -->
+          <a id="quicklook-anchor" rel="ar" href="assets/munich-snowglobe.usdz" aria-hidden="true" tabindex="-1">
+            <img src="assets/poster.webp" alt="" />
+          </a>
+        </div>
+
+        <!-- Integrated Stage Control Bar -->
+        <div class="stage-controls" role="toolbar" aria-label="Snow globe controls">
+          <button type="button" class="btn btn-stage" id="btn-shake" disabled title="Shake the snow globe to swirl the snow">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07" />
+            </svg>
+            <span>Shake Globe</span>
+          </button>
+
+          <button type="button" class="btn btn-stage" id="btn-replay" title="Replay gift unwrap animation">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+            <span>Replay Unwrap</span>
+          </button>
+
+          <button type="button" class="btn btn-stage" id="btn-music" aria-pressed="false" title="Toggle 3D spatial Christmas music">
+            <span class="eq-bars" aria-hidden="true">
+              <span></span><span></span><span></span>
             </span>
-            <span class="unwrap-text">
-              <strong id="btn-unwrap-label">Tap to Unwrap Present</strong>
-              <small>Reveals snow globe &amp; Christmas music</small>
-            </span>
+            <span id="btn-music-label">Spatial Audio Off</span>
           </button>
         </div>
-
-        <!-- Direct Apple AR Quick Look anchor (iOS, iPadOS & Apple Vision Pro fallback) -->
-        <a id="quicklook-anchor" rel="ar" href="assets/munich-snowglobe.usdz" aria-hidden="true" tabindex="-1">
-          <img src="assets/poster.webp" alt="" />
-        </a>
       </section>
 
-      <!-- Heartfelt Holiday Greeting Card from Family Rogers -->
-      <aside class="greeting-card" aria-label="Holiday Greeting Card from Family Rogers">
-        <div class="greeting-ornament" aria-hidden="true">
-          <span></span>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-            <path d="M12 1.5l2.2 6.8h7.1l-5.7 4.2 2.2 6.8L12 15.1l-5.8 4.2 2.2-6.8-5.7-4.2h7.1L12 1.5z" />
-          </svg>
-          <span></span>
-        </div>
-        <h2 class="greeting-title">Frohe Weihnachten from Munich</h2>
-        <p class="greeting-body">
-          Missing you this Christmas time — wishing you a very happy Christmas filled with warmth and joy with your family and friends. We&rsquo;re looking forward to seeing you in the New Year!
-        </p>
-        <p class="greeting-signature">&mdash; With love, Family Rogers</p>
-      </aside>
-    </main>
+      <!-- Right Column: Editorial Holiday Card + AR Launch Panel -->
+      <div class="side-column">
+        <!-- Embossed Pine-Green & Gold Family Rogers Keepsake Card -->
+        <aside class="greeting-card" aria-label="Holiday Greeting Card from Family Rogers">
+          <div class="greeting-ornament" aria-hidden="true">
+            <span></span>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+              <path d="M12 1.5l2.2 6.8h7.1l-5.7 4.2 2.2 6.8L12 15.1l-5.8 4.2 2.2-6.8-5.7-4.2h7.1L12 1.5z" />
+            </svg>
+            <span></span>
+          </div>
+          <p class="greeting-eyebrow">Frohe Weihnachten aus München</p>
+          <p class="greeting-body">
+            Missing you this Christmas time — wishing you a very happy Christmas filled with warmth and joy with your family and friends. We&rsquo;re looking forward to seeing you in the New Year!
+          </p>
+          <p class="greeting-signature">&mdash; With love, Family Rogers</p>
+        </aside>
 
-    <footer class="controls-dock">
-      <div class="controls-bar" role="toolbar" aria-label="Snow globe controls">
-        <button type="button" class="btn btn-primary" id="btn-ar">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
-            <path d="M12 12l8-4.5" />
-            <path d="M12 12v9" />
-            <path d="M12 12L4 7.5" />
-          </svg>
-          <span id="btn-ar-label">Place Present in AR</span>
-        </button>
+        <!-- AR Experience Launch Panel -->
+        <section class="ar-card" aria-label="Augmented Reality Experience">
+          <div class="ar-card-header">
+            <h2 class="ar-card-title">Experience in Your Room</h2>
+            <p class="ar-card-desc">Drag to orbit the snow globe &amp; hear spatial music follow your view, or place it on your table in AR.</p>
+          </div>
 
-        <button type="button" class="btn btn-crimson" id="btn-shake" disabled title="Shake the snow globe to swirl the snow">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07" />
-          </svg>
-          <span>Shake Globe</span>
-        </button>
+          <div class="ar-actions">
+            <button type="button" class="btn btn-primary" id="btn-ar">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
+                <path d="M12 12l8-4.5" />
+                <path d="M12 12v9" />
+                <path d="M12 12L4 7.5" />
+              </svg>
+              <span id="btn-ar-label">Place Present in AR</span>
+            </button>
 
-        <button type="button" class="btn" id="btn-replay" title="Replay gift unwrap animation">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-            <path d="M3 3v5h5" />
-          </svg>
-          <span>Replay Unwrap</span>
-        </button>
+            <button type="button" class="btn btn-secondary" id="btn-share" title="Open QR code and share link">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7" rx="1" />
+                <rect x="14" y="3" width="7" height="7" rx="1" />
+                <rect x="3" y="14" width="7" height="7" rx="1" />
+                <path d="M14 14h3v3h-3z" />
+                <path d="M20 14v7h-7" />
+              </svg>
+              <span>Scan QR / Share</span>
+            </button>
+          </div>
 
-        <button type="button" class="btn" id="btn-music" aria-pressed="false" title="Toggle Christmas music">
-          <span class="eq-bars" aria-hidden="true">
-            <span></span><span></span><span></span>
-          </span>
-          <span id="btn-music-label">Music Off</span>
-        </button>
-
-        <button type="button" class="btn" id="btn-share" title="Open QR code and share link">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="3" width="7" height="7" rx="1" />
-            <rect x="14" y="3" width="7" height="7" rx="1" />
-            <rect x="3" y="14" width="7" height="7" rx="1" />
-            <path d="M14 14h3v3h-3z" />
-            <path d="M20 14v7h-7" />
-          </svg>
-          <span>Share / QR</span>
-        </button>
+          <div class="ar-hints">
+            <p class="compat-note" id="compat-note">
+              iPhone, iPad, Apple Vision Pro &amp; Android — no app install required
+            </p>
+            <p class="audio-tip" id="audio-tip">
+              Turn off Silent Mode on iPhone to hear spatial music in AR
+            </p>
+          </div>
+        </section>
       </div>
-
-      <p class="compat-note" id="compat-note">
-        Works on iPhone, iPad, Apple Vision Pro &amp; Android — no app install required
-      </p>
-      <p class="audio-tip" id="audio-tip">
-        Tip: turn off Silent Mode on iPhone to hear spatial Christmas music in AR
-      </p>
-    </footer>
+    </main>
   </div>
 
   <!-- Share & QR Code Modal -->
@@ -220,7 +243,7 @@
       <div class="qr-url" id="qr-url-display" title="Page URL"></div>
 
       <div class="dialog-actions">
-        <button type="button" class="btn" id="btn-copy-link">Copy Link</button>
+        <button type="button" class="btn btn-secondary" id="btn-copy-link">Copy Link</button>
         <button type="button" class="btn btn-primary" id="btn-native-share" hidden>Share</button>
       </div>
     </div>

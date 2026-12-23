@@ -1,28 +1,37 @@
 /* ==========================================================================
-   Munich Christmas Snow Globe — Münchner Christkindlmarkt at Twilight Theme
+   Munich Christmas Snow Globe — Luxury Bavarian Pine-Green & Champagne-Gold
    ========================================================================== */
 
 :root {
-  --bg-timber: #160c09;
-  --bg-wine: #261114;
-  --bg-hearth: #3a1919;
-  --crimson: #7a1826;
-  --crimson-bright: #9c2132;
-  --gold-100: #fff3d1;
-  --gold-300: #e8be66;
-  --gold-500: #c89135;
-  --gold-700: #8d5c18;
-  --amber-glow: #ffbe5c;
-  --cream-white: #fdf6ea;
-  --warm-muted: #d4bfa8;
-  --glass-bg: rgba(29, 14, 12, 0.72);
-  --glass-bg-strong: rgba(24, 11, 10, 0.9);
-  --glass-border: rgba(232, 190, 102, 0.28);
-  --glass-border-hover: rgba(232, 190, 102, 0.6);
-  --shadow-soft: 0 20px 52px rgba(9, 3, 2, 0.58);
+  --pine-950: #071712;
+  --pine-900: #0d261d;
+  --pine-800: #133629;
+  --pine-700: #1a4737;
+
+  --gold-100: #fbf0cf;
+  --gold-200: #f3d98d;
+  --gold-300: #e6c370;
+  --gold-500: #c59b45;
+  --gold-700: #8d6924;
+
+  --ivory: #f6f2e8;
+  --sage-muted: #bdd0c6;
+  --sage-soft: rgba(189, 208, 198, 0.78);
+
+  --glass-bg: rgba(14, 38, 29, 0.72);
+  --glass-bg-elevated: rgba(11, 31, 24, 0.86);
+  --glass-border: rgba(229, 193, 108, 0.22);
+  --glass-border-strong: rgba(229, 193, 108, 0.44);
+  --glass-border-hover: rgba(243, 217, 141, 0.62);
+
+  --shadow-card: 0 22px 54px rgba(3, 11, 8, 0.52);
+  --shadow-soft: 0 10px 28px rgba(3, 11, 8, 0.36);
+
   --radius-pill: 999px;
   --radius-card: 24px;
-  --font-display: 'Playfair Display', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --radius-inner: 16px;
+
+  --font-display: 'Playfair Display', 'Iowan Old Style', 'Palatino Linotype', 'Baskerville', Georgia, serif;
   --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 }
 
@@ -39,32 +48,32 @@ body {
   width: 100%;
   min-height: 100%;
   background:
-    radial-gradient(ellipse 85% 65% at 50% 24%, var(--bg-hearth) 0%, var(--bg-wine) 48%, var(--bg-timber) 100%);
-  background-color: var(--bg-timber);
-  color: var(--cream-white);
+    radial-gradient(ellipse 90% 70% at 50% 18%, var(--pine-800) 0%, var(--pine-900) 50%, var(--pine-950) 100%);
+  background-color: var(--pine-950);
+  color: var(--ivory);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
   user-select: none;
   -webkit-user-select: none;
 }
 
-/* Warm Christkindlmarkt twilight ambience */
+/* Subtle candlelight & pine forest depth glow */
 body::before {
   content: '';
   position: fixed;
   inset: 0;
   background:
-    radial-gradient(640px circle at 50% 42%, rgba(232, 190, 102, 0.14), transparent 64%),
-    radial-gradient(500px circle at 14% 16%, rgba(156, 33, 50, 0.22), transparent 60%),
-    radial-gradient(540px circle at 88% 82%, rgba(122, 24, 38, 0.2), transparent 65%),
-    radial-gradient(360px circle at 78% 18%, rgba(255, 190, 92, 0.1), transparent 58%);
+    radial-gradient(680px circle at 36% 48%, rgba(230, 195, 112, 0.085), transparent 64%),
+    radial-gradient(520px circle at 84% 20%, rgba(26, 71, 55, 0.36), transparent 62%),
+    radial-gradient(560px circle at 12% 84%, rgba(19, 54, 41, 0.32), transparent 65%);
   pointer-events: none;
   z-index: 0;
 }
 
 /* ==========================================================================
-   Twinkling Warm Amber Fairy-Light Garland
+   Subtle Champagne-Gold Fairy-Light String Accent
    ========================================================================== */
 
 .fairy-garland {
@@ -72,7 +81,7 @@ body::before {
   top: 0;
   left: 0;
   right: 0;
-  height: 44px;
+  height: 38px;
   pointer-events: none;
   z-index: 3;
   overflow: hidden;
@@ -91,49 +100,49 @@ body::before {
   justify-content: space-around;
   align-items: flex-start;
   width: 100%;
-  padding: 0 2vw;
+  padding: 0 2.5vw;
 }
 
 .bulb {
   position: relative;
-  width: 7px;
-  height: 10px;
-  margin-top: var(--drop, 14px);
+  width: 6px;
+  height: 8px;
+  margin-top: var(--drop, 12px);
   border-radius: 50% 50% 55% 55%;
-  background: radial-gradient(circle at 45% 35%, #fff9e3 0%, var(--amber-glow) 55%, #d9822b 100%);
+  background: radial-gradient(circle at 45% 35%, #fffdf4 0%, var(--gold-200) 58%, var(--gold-500) 100%);
   box-shadow:
-    0 0 8px 2px rgba(255, 190, 92, 0.8),
-    0 0 20px 6px rgba(232, 154, 58, 0.36);
-  animation: fairyTwinkle 3.2s ease-in-out infinite;
+    0 0 7px 1.5px rgba(243, 217, 141, 0.72),
+    0 0 18px 5px rgba(230, 195, 112, 0.28);
+  animation: fairyTwinkle 3.6s ease-in-out infinite;
   animation-delay: calc(var(--i) * -0.45s);
 }
 
 .bulb::before {
   content: '';
   position: absolute;
-  top: -3px;
+  top: -2.5px;
   left: 50%;
   transform: translateX(-50%);
-  width: 4px;
-  height: 3px;
+  width: 3.5px;
+  height: 2.5px;
   border-radius: 1px;
-  background: #5b3b24;
+  background: rgba(197, 155, 69, 0.65);
 }
 
 @keyframes fairyTwinkle {
   0%, 100% {
-    opacity: 0.96;
+    opacity: 0.92;
     transform: scale(1);
     box-shadow:
-      0 0 9px 2px rgba(255, 196, 102, 0.85),
-      0 0 22px 7px rgba(232, 154, 58, 0.42);
+      0 0 8px 1.5px rgba(243, 217, 141, 0.78),
+      0 0 18px 5px rgba(230, 195, 112, 0.32);
   }
   50% {
-    opacity: 0.52;
+    opacity: 0.45;
     transform: scale(0.88);
     box-shadow:
-      0 0 5px 1px rgba(255, 190, 92, 0.45),
-      0 0 12px 3px rgba(232, 154, 58, 0.18);
+      0 0 4px 1px rgba(243, 217, 141, 0.36),
+      0 0 10px 2px rgba(230, 195, 112, 0.14);
   }
 }
 
@@ -147,7 +156,7 @@ body::before {
 }
 
 /* ==========================================================================
-   Main App Shell & Layout
+   App Shell & Centered Editorial Header
    ========================================================================== */
 
 .app-shell {
@@ -155,62 +164,69 @@ body::before {
   z-index: 2;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   width: 100%;
   min-height: 100dvh;
   padding:
-    max(30px, calc(env(safe-area-inset-top) + 18px))
-    max(16px, env(safe-area-inset-right))
-    max(18px, env(safe-area-inset-bottom))
-    max(16px, env(safe-area-inset-left));
-  gap: 14px;
+    max(36px, calc(env(safe-area-inset-top) + 24px))
+    max(22px, env(safe-area-inset-right))
+    max(28px, env(safe-area-inset-bottom))
+    max(22px, env(safe-area-inset-left));
+  gap: 24px;
 }
 
-/* Header */
 .top-bar {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  max-width: 1160px;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  max-width: 1180px;
   width: 100%;
   margin: 0 auto;
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
 }
 
 .eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 0.72rem;
+  gap: 12px;
+  margin: 0;
+  font-size: 0.73rem;
   font-weight: 600;
-  letter-spacing: 0.17em;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--gold-300);
-  margin: 0 0 4px;
+}
+
+.eyebrow-line {
+  width: 28px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(230, 195, 112, 0.65), transparent);
 }
 
 .title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(1.38rem, 3.1vw, 2.05rem);
+  font-size: clamp(1.65rem, 3.2vw, 2.45rem);
   font-weight: 600;
   line-height: 1.12;
   letter-spacing: -0.01em;
-  color: var(--cream-white);
-  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.55);
-}
-
-.subtitle {
-  margin: 4px 0 0;
-  font-size: clamp(0.8rem, 1.45vw, 0.92rem);
-  color: var(--warm-muted);
-  max-width: 48ch;
+  color: var(--ivory);
+  text-shadow: 0 2px 24px rgba(3, 11, 8, 0.55);
 }
 
 .platform-pill {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 7px 13px;
+  gap: 8px;
+  padding: 6px 14px;
   border-radius: var(--radius-pill);
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
@@ -219,61 +235,75 @@ body::before {
   font-size: 0.76rem;
   font-weight: 500;
   color: var(--gold-100);
-  white-space: nowrap;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.34);
+  letter-spacing: 0.01em;
+  box-shadow: var(--shadow-soft);
 }
 
 .platform-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--gold-300);
-  box-shadow: 0 0 8px rgba(232, 190, 102, 0.9);
-}
-
-/* Main two-zone content: 3D Stage + Holiday Greeting Card */
-.main-layout {
-  flex: 1 1 auto;
-  display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(270px, 0.85fr);
-  align-items: center;
-  gap: 18px;
-  width: 100%;
-  max-width: 1160px;
-  margin: 0 auto;
-  min-height: 0;
+  background: var(--gold-200);
+  box-shadow: 0 0 8px rgba(243, 217, 141, 0.85);
 }
 
 /* ==========================================================================
-   3D Viewer Stage + Warm Bokeh + Shake Animation
+   Hero 2-Column Editorial Layout (Aligned Heights)
    ========================================================================== */
+
+.main-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.85fr);
+  align-items: stretch;
+  gap: 22px;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+/* ==========================================================================
+   Left Column: Hero 3D Stage Card + Integrated Control Bar
+   ========================================================================== */
+
+.stage-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 540px;
+  border-radius: var(--radius-card);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow:
+    var(--shadow-card),
+    inset 0 1px 0 rgba(243, 217, 141, 0.14);
+  overflow: hidden;
+}
 
 .stage {
   position: relative;
+  flex: 1 1 auto;
   width: 100%;
-  height: clamp(340px, 56dvh, 580px);
+  min-height: 468px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-card);
-  background: radial-gradient(circle at 50% 56%, rgba(122, 24, 38, 0.16) 0%, rgba(22, 12, 9, 0.34) 72%);
-  border: 1px solid rgba(232, 190, 102, 0.16);
-  box-shadow: inset 0 0 42px rgba(232, 190, 102, 0.06);
+  background:
+    radial-gradient(ellipse 75% 70% at 50% 54%, rgba(26, 71, 55, 0.42) 0%, rgba(10, 29, 22, 0.55) 68%, rgba(7, 23, 18, 0.78) 100%);
   overflow: hidden;
   transform-origin: center 65%;
 }
 
-/* Soft warm bokeh glow behind the snow globe */
-.stage-bokeh {
+/* Subtle warm candlelight radial spotlight behind the snow globe */
+.stage-spotlight {
   position: absolute;
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(240px circle at 50% 52%, rgba(255, 196, 104, 0.2), transparent 68%),
-    radial-gradient(120px circle at 24% 30%, rgba(255, 184, 88, 0.13), transparent 65%),
-    radial-gradient(95px circle at 76% 28%, rgba(156, 33, 50, 0.22), transparent 65%),
-    radial-gradient(110px circle at 72% 72%, rgba(232, 190, 102, 0.14), transparent 65%),
-    radial-gradient(85px circle at 28% 74%, rgba(255, 168, 76, 0.11), transparent 65%);
+    radial-gradient(260px circle at 50% 52%, rgba(243, 217, 141, 0.18), transparent 68%),
+    radial-gradient(150px circle at 50% 62%, rgba(230, 195, 112, 0.12), transparent 72%),
+    radial-gradient(120px circle at 24% 26%, rgba(243, 217, 141, 0.06), transparent 65%),
+    radial-gradient(110px circle at 76% 24%, rgba(230, 195, 112, 0.06), transparent 65%);
   z-index: 0;
 }
 
@@ -283,12 +313,12 @@ body::before {
 
 @keyframes globeShake {
   0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
-  12% { transform: translate3d(-9px, -3px, 0) rotate(-3.2deg); }
-  26% { transform: translate3d(10px, 2px, 0) rotate(3.4deg); }
-  40% { transform: translate3d(-8px, -2px, 0) rotate(-2.6deg); }
-  56% { transform: translate3d(7px, 2px, 0) rotate(2.1deg); }
-  72% { transform: translate3d(-4px, -1px, 0) rotate(-1.2deg); }
-  86% { transform: translate3d(2px, 0, 0) rotate(0.6deg); }
+  12% { transform: translate3d(-8px, -3px, 0) rotate(-2.8deg); }
+  26% { transform: translate3d(9px, 2px, 0) rotate(3deg); }
+  40% { transform: translate3d(-7px, -2px, 0) rotate(-2.3deg); }
+  56% { transform: translate3d(6px, 2px, 0) rotate(1.9deg); }
+  72% { transform: translate3d(-4px, -1px, 0) rotate(-1.1deg); }
+  86% { transform: translate3d(2px, 0, 0) rotate(0.5deg); }
 }
 
 model-viewer {
@@ -302,7 +332,6 @@ model-viewer {
   outline: none;
 }
 
-/* Hide default AR button — we drive AR via our unified prominent CTA */
 model-viewer::part(default-ar-button) {
   display: none;
 }
@@ -311,16 +340,16 @@ model-viewer::part(default-ar-button) {
   display: none;
 }
 
-/* Loading Progress Bar inside model-viewer */
+/* Loading Progress Bar */
 .progress-wrap {
   position: absolute;
   left: 50%;
-  bottom: 18px;
+  bottom: 20px;
   transform: translateX(-50%);
-  width: min(260px, 72%);
-  padding: 8px 14px;
+  width: min(270px, 76%);
+  padding: 9px 15px;
   border-radius: var(--radius-pill);
-  background: var(--glass-bg-strong);
+  background: var(--glass-bg-elevated);
   border: 1px solid var(--glass-border);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
@@ -340,14 +369,14 @@ model-viewer::part(default-ar-button) {
   font-size: 0.74rem;
   color: var(--gold-100);
   text-align: center;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
 }
 
 .progress-track {
   width: 100%;
-  height: 4px;
+  height: 3.5px;
   border-radius: 999px;
-  background: rgba(255, 240, 210, 0.14);
+  background: rgba(246, 242, 232, 0.14);
   overflow: hidden;
 }
 
@@ -355,11 +384,11 @@ model-viewer::part(default-ar-button) {
   width: 0%;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--gold-500), var(--gold-100));
+  background: linear-gradient(90deg, var(--gold-500), var(--gold-200));
   transition: width 0.18s ease-out;
 }
 
-/* Tap-to-Unwrap Festive CTA Overlay */
+/* Frosted-Gold Tap-to-Unwrap Pill Overlay */
 .unwrap-overlay {
   position: absolute;
   inset: 0;
@@ -367,8 +396,8 @@ model-viewer::part(default-ar-button) {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 24px 18px;
-  background: radial-gradient(circle at 50% 55%, rgba(22, 12, 9, 0.06) 0%, rgba(22, 12, 9, 0.38) 100%);
+  padding: 26px 18px;
+  background: radial-gradient(circle at 50% 52%, transparent 35%, rgba(7, 23, 18, 0.38) 100%);
   transition: opacity 0.4s ease, visibility 0.4s ease;
 }
 
@@ -384,33 +413,35 @@ model-viewer::part(default-ar-button) {
   display: inline-flex;
   align-items: center;
   gap: 13px;
-  padding: 13px 22px 13px 16px;
+  padding: 12px 22px 12px 14px;
   border-radius: var(--radius-pill);
-  border: 1.5px solid rgba(232, 190, 102, 0.78);
-  background: linear-gradient(135deg, rgba(156, 33, 50, 0.94) 0%, rgba(112, 20, 34, 0.96) 100%);
-  color: var(--cream-white);
+  border: 1px solid rgba(243, 217, 141, 0.62);
+  background: linear-gradient(135deg, rgba(19, 54, 41, 0.88) 0%, rgba(11, 32, 24, 0.94) 100%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  color: var(--ivory);
   font-family: inherit;
   text-align: left;
   box-shadow:
-    0 14px 36px rgba(10, 3, 2, 0.65),
-    0 0 28px rgba(232, 190, 102, 0.28),
-    inset 0 1px 0 rgba(255, 243, 209, 0.35);
+    0 14px 36px rgba(3, 11, 8, 0.62),
+    0 0 28px rgba(230, 195, 112, 0.22),
+    inset 0 1px 0 rgba(251, 240, 207, 0.28);
   transition: transform 0.18s ease, box-shadow 0.22s ease, border-color 0.22s ease;
-  animation: ctaFloat 2.8s ease-in-out infinite;
+  animation: ctaFloat 3s ease-in-out infinite;
   touch-action: manipulation;
 }
 
 .unwrap-cta:hover {
-  transform: translateY(-2px) scale(1.02);
-  border-color: var(--gold-100);
+  transform: translateY(-2px) scale(1.015);
+  border-color: var(--gold-200);
   box-shadow:
-    0 16px 40px rgba(10, 3, 2, 0.72),
-    0 0 36px rgba(232, 190, 102, 0.42),
-    inset 0 1px 0 rgba(255, 243, 209, 0.5);
+    0 16px 40px rgba(3, 11, 8, 0.68),
+    0 0 34px rgba(243, 217, 141, 0.34),
+    inset 0 1px 0 rgba(251, 240, 207, 0.42);
 }
 
 .unwrap-cta:active {
-  transform: scale(0.97);
+  transform: scale(0.975);
 }
 
 .unwrap-icon {
@@ -418,17 +449,17 @@ model-viewer::part(default-ar-button) {
   height: 40px;
   border-radius: 50%;
   background: linear-gradient(135deg, var(--gold-100) 0%, var(--gold-300) 58%, var(--gold-500) 100%);
-  color: #2b120e;
+  color: var(--pine-950);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 4px 12px rgba(3, 11, 8, 0.35);
 }
 
 .unwrap-icon svg {
-  width: 21px;
-  height: 21px;
+  width: 20px;
+  height: 20px;
 }
 
 .unwrap-text {
@@ -439,7 +470,7 @@ model-viewer::part(default-ar-button) {
 
 .unwrap-text strong {
   font-family: var(--font-display);
-  font-size: 1.04rem;
+  font-size: 1.03rem;
   font-weight: 700;
   letter-spacing: 0.01em;
   color: var(--gold-100);
@@ -447,7 +478,7 @@ model-viewer::part(default-ar-button) {
 
 .unwrap-text small {
   font-size: 0.76rem;
-  color: rgba(253, 246, 234, 0.86);
+  color: var(--sage-muted);
 }
 
 @keyframes ctaFloat {
@@ -455,20 +486,20 @@ model-viewer::part(default-ar-button) {
   50% { transform: translateY(-4px); }
 }
 
-/* Status banner for errors or helpful tips */
+/* Status Toast inside Stage */
 .status-toast {
   position: absolute;
-  top: 12px;
+  top: 14px;
   left: 50%;
   transform: translateX(-50%) translateY(-8px);
   padding: 8px 16px;
   border-radius: var(--radius-pill);
-  background: var(--glass-bg-strong);
-  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-elevated);
+  border: 1px solid var(--glass-border-strong);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  color: var(--cream-white);
-  font-size: 0.82rem;
+  color: var(--ivory);
+  font-size: 0.81rem;
   box-shadow: var(--shadow-soft);
   opacity: 0;
   pointer-events: none;
@@ -483,34 +514,54 @@ model-viewer::part(default-ar-button) {
   transform: translateX(-50%) translateY(0);
 }
 
+/* Integrated Bottom Stage Control Bar */
+.stage-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 14px;
+  background: rgba(8, 25, 19, 0.82);
+  border-top: 1px solid var(--glass-border);
+}
+
 /* ==========================================================================
-   Holiday Greeting Card from Family Rogers
+   Right Column: Editorial Holiday Card + AR Experience Card
    ========================================================================== */
 
+.side-column {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  height: 100%;
+}
+
+/* Embossed Pine-Green & Champagne-Gold Keepsake Card */
 .greeting-card {
   position: relative;
-  padding: 24px 24px 22px;
+  flex: 1 1 auto;
+  padding: 30px 28px 28px;
   border-radius: var(--radius-card);
   background:
-    linear-gradient(160deg, rgba(122, 24, 38, 0.34) 0%, rgba(34, 15, 16, 0.86) 52%, rgba(22, 12, 9, 0.92) 100%);
+    linear-gradient(155deg, rgba(22, 62, 47, 0.76) 0%, rgba(14, 38, 29, 0.78) 54%, rgba(9, 26, 20, 0.88) 100%);
   border: 1px solid var(--glass-border);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   box-shadow:
-    var(--shadow-soft),
-    inset 0 1px 0 rgba(255, 243, 209, 0.14);
+    var(--shadow-card),
+    inset 0 1px 0 rgba(243, 217, 141, 0.16);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  justify-content: center;
+  gap: 14px;
   text-align: center;
 }
 
 .greeting-card::after {
   content: '';
   position: absolute;
-  inset: 7px;
-  border-radius: calc(var(--radius-card) - 6px);
-  border: 1px solid rgba(232, 190, 102, 0.16);
+  inset: 8px;
+  border-radius: calc(var(--radius-card) - 7px);
+  border: 1px solid rgba(229, 193, 108, 0.15);
   pointer-events: none;
 }
 
@@ -518,108 +569,154 @@ model-viewer::part(default-ar-button) {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 12px;
   color: var(--gold-300);
 }
 
 .greeting-ornament span {
-  flex: 0 1 44px;
+  flex: 0 1 48px;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(232, 190, 102, 0.65), transparent);
+  background: linear-gradient(90deg, transparent, rgba(230, 195, 112, 0.65), transparent);
 }
 
-.greeting-title {
+.greeting-eyebrow {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(1.2rem, 2vw, 1.5rem);
+  font-size: clamp(1.18rem, 1.8vw, 1.42rem);
   font-weight: 600;
-  line-height: 1.2;
-  color: var(--gold-100);
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45);
+  line-height: 1.25;
+  color: var(--gold-200);
+  letter-spacing: 0.01em;
 }
 
 .greeting-body {
   margin: 0;
-  font-size: 0.92rem;
-  line-height: 1.62;
-  color: rgba(253, 246, 234, 0.92);
+  font-size: 0.94rem;
+  line-height: 1.68;
+  color: var(--ivory);
   font-style: italic;
 }
 
 .greeting-signature {
   margin: 4px 0 0;
   font-family: var(--font-display);
-  font-size: 1rem;
+  font-size: 1.02rem;
   font-weight: 600;
   color: var(--gold-300);
   letter-spacing: 0.02em;
 }
 
-/* ==========================================================================
-   Bottom Controls Dock
-   ========================================================================== */
-
-.controls-dock {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  max-width: 920px;
-  margin: 0 auto;
-}
-
-.controls-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  padding: 10px 12px;
-  border-radius: 26px;
+/* AR Experience Launch Card */
+.ar-card {
+  padding: 24px;
+  border-radius: var(--radius-card);
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow:
+    var(--shadow-card),
+    inset 0 1px 0 rgba(243, 217, 141, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
+
+.ar-card-header {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ar-card-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--gold-100);
+}
+
+.ar-card-desc {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--sage-muted);
+}
+
+.ar-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ar-hints {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(229, 193, 108, 0.14);
+}
+
+.compat-note {
+  margin: 0;
+  font-size: 0.77rem;
+  line-height: 1.45;
+  color: var(--sage-muted);
+}
+
+.audio-tip {
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: rgba(230, 195, 112, 0.86);
+}
+
+/* ==========================================================================
+   Buttons
+   ========================================================================== */
 
 .btn {
   appearance: none;
-  border: 1px solid rgba(232, 190, 102, 0.16);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-pill);
   font-family: inherit;
-  font-size: 0.87rem;
+  font-size: 0.86rem;
   font-weight: 600;
-  line-height: 1;
+  line-height: 1.1;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 12px 17px;
-  color: var(--cream-white);
-  background: rgba(255, 243, 209, 0.07);
-  transition: transform 0.16s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+  padding: 12px 16px;
+  color: var(--ivory);
+  background: rgba(246, 242, 232, 0.05);
+  transition:
+    transform 0.16s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    opacity 0.2s ease;
   touch-action: manipulation;
+  white-space: nowrap;
 }
 
 .btn:hover:not(:disabled) {
-  background: rgba(255, 243, 209, 0.14);
+  background: rgba(243, 217, 141, 0.12);
   border-color: var(--glass-border-hover);
 }
 
 .btn:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(0.98);
 }
 
 .btn:disabled {
-  opacity: 0.42;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
 .btn:focus-visible {
-  outline: 2px solid var(--gold-300);
+  outline: 2px solid var(--gold-200);
   outline-offset: 2px;
 }
 
@@ -629,44 +726,61 @@ model-viewer::part(default-ar-button) {
   flex-shrink: 0;
 }
 
-/* Primary Brass/Gold CTA */
+/* Primary Champagne-Gold CTA */
 .btn-primary {
-  background: linear-gradient(135deg, #f5d88b 0%, #d89d3e 55%, #b27420 100%);
-  color: #1f0e08;
-  border-color: rgba(255, 243, 209, 0.55);
-  padding: 13px 21px;
-  font-size: 0.92rem;
+  width: 100%;
+  padding: 14px 20px;
+  font-size: 0.94rem;
   font-weight: 700;
+  color: #081913;
+  border-color: rgba(251, 240, 207, 0.65);
+  background: linear-gradient(135deg, var(--gold-200) 0%, var(--gold-300) 52%, var(--gold-500) 100%);
   box-shadow:
-    0 8px 24px rgba(200, 145, 53, 0.36),
+    0 10px 26px rgba(197, 155, 69, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: linear-gradient(135deg, #fce4a2 0%, #e1a849 55%, #c18026 100%);
-  border-color: rgba(255, 243, 209, 0.88);
+  background: linear-gradient(135deg, #f8e5ac 0%, #edd080 52%, #cfa64e 100%);
+  border-color: rgba(251, 240, 207, 0.92);
   box-shadow:
-    0 10px 28px rgba(200, 145, 53, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+    0 12px 30px rgba(197, 155, 69, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.68);
 }
 
-/* Mulled-Wine Crimson Accent Button (Shake Globe) */
-.btn-crimson {
-  background: linear-gradient(135deg, rgba(156, 33, 50, 0.88) 0%, rgba(122, 24, 38, 0.92) 100%);
-  border-color: rgba(232, 190, 102, 0.42);
+/* Secondary Translucent Pine-Gold Button */
+.btn-secondary {
+  width: 100%;
+  padding: 12px 18px;
+  background: rgba(19, 54, 41, 0.55);
+  border-color: rgba(229, 193, 108, 0.28);
   color: var(--gold-100);
-  box-shadow: 0 6px 18px rgba(122, 24, 38, 0.36);
 }
 
-.btn-crimson:hover:not(:disabled) {
-  background: linear-gradient(135deg, rgba(176, 40, 59, 0.95) 0%, rgba(138, 28, 44, 0.96) 100%);
-  border-color: var(--gold-300);
+.btn-secondary:hover:not(:disabled) {
+  background: rgba(26, 71, 55, 0.72);
+  border-color: var(--glass-border-hover);
 }
 
-/* Active toggle state for Music button */
+/* Stage Control Bar Buttons */
+.btn-stage {
+  padding: 11px 12px;
+  font-size: 0.83rem;
+  border-radius: var(--radius-inner);
+  background: rgba(19, 54, 41, 0.45);
+  border-color: rgba(229, 193, 108, 0.18);
+  color: var(--ivory);
+}
+
+.btn-stage:hover:not(:disabled) {
+  background: rgba(26, 71, 55, 0.7);
+  border-color: rgba(243, 217, 141, 0.48);
+}
+
+/* Active toggle state for Spatial Audio button */
 .btn[aria-pressed='true'] {
-  background: rgba(232, 190, 102, 0.22);
-  border-color: rgba(232, 190, 102, 0.68);
+  background: rgba(230, 195, 112, 0.18);
+  border-color: rgba(243, 217, 141, 0.62);
   color: var(--gold-100);
 }
 
@@ -704,23 +818,7 @@ model-viewer::part(default-ar-button) {
   100% { height: 13px; }
 }
 
-.compat-note {
-  margin: 0;
-  font-size: 0.76rem;
-  color: var(--warm-muted);
-  text-align: center;
-  letter-spacing: 0.01em;
-}
-
-.audio-tip {
-  margin: 0;
-  font-size: 0.73rem;
-  color: rgba(232, 190, 102, 0.84);
-  text-align: center;
-  letter-spacing: 0.01em;
-}
-
-/* Hidden Apple AR Quick Look anchor for visionOS / Safari fallback */
+/* Hidden Apple AR Quick Look anchor */
 #quicklook-anchor {
   position: absolute;
   width: 1px;
@@ -737,23 +835,23 @@ model-viewer::part(default-ar-button) {
 dialog.qr-dialog {
   margin: auto;
   padding: 0;
-  width: min(92vw, 390px);
-  border: 1px solid var(--glass-border);
+  width: min(92vw, 396px);
+  border: 1px solid var(--glass-border-strong);
   border-radius: var(--radius-card);
-  background: linear-gradient(180deg, rgba(42, 18, 20, 0.97) 0%, rgba(22, 12, 9, 0.98) 100%);
-  color: var(--cream-white);
-  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.76);
+  background: linear-gradient(180deg, rgba(16, 44, 34, 0.98) 0%, rgba(7, 23, 18, 0.99) 100%);
+  color: var(--ivory);
+  box-shadow: 0 28px 80px rgba(2, 9, 6, 0.78);
   overflow: hidden;
 }
 
 dialog.qr-dialog::backdrop {
-  background: rgba(14, 6, 4, 0.78);
+  background: rgba(4, 14, 10, 0.78);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
 
 .dialog-inner {
-  padding: 22px 22px 20px;
+  padding: 24px 24px 22px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -772,15 +870,15 @@ dialog.qr-dialog::backdrop {
 .dialog-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.25rem;
+  font-size: 1.24rem;
   color: var(--gold-100);
 }
 
 .dialog-close {
   appearance: none;
   border: 1px solid var(--glass-border);
-  background: rgba(255, 243, 209, 0.06);
-  color: var(--cream-white);
+  background: rgba(246, 242, 232, 0.06);
+  color: var(--ivory);
   width: 34px;
   height: 34px;
   border-radius: 50%;
@@ -792,15 +890,15 @@ dialog.qr-dialog::backdrop {
 }
 
 .dialog-close:hover {
-  background: rgba(255, 243, 209, 0.14);
+  background: rgba(243, 217, 141, 0.14);
   border-color: var(--glass-border-hover);
 }
 
 .dialog-desc {
   margin: 0;
   font-size: 0.86rem;
-  line-height: 1.45;
-  color: var(--warm-muted);
+  line-height: 1.5;
+  color: var(--sage-muted);
 }
 
 .qr-frame {
@@ -810,8 +908,8 @@ dialog.qr-dialog::backdrop {
   border-radius: 18px;
   background: #ffffff;
   box-shadow:
-    0 12px 32px rgba(0, 0, 0, 0.4),
-    0 0 0 3px rgba(232, 190, 102, 0.42);
+    0 12px 32px rgba(2, 9, 6, 0.42),
+    0 0 0 3px rgba(230, 195, 112, 0.44);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -827,8 +925,8 @@ dialog.qr-dialog::backdrop {
   width: 100%;
   padding: 8px 12px;
   border-radius: 10px;
-  background: rgba(255, 243, 209, 0.06);
-  border: 1px solid rgba(232, 190, 102, 0.16);
+  background: rgba(246, 242, 232, 0.06);
+  border: 1px solid rgba(229, 193, 108, 0.18);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.74rem;
   color: var(--gold-100);
@@ -852,63 +950,83 @@ dialog.qr-dialog::backdrop {
 }
 
 /* ==========================================================================
-   Responsive Adjustments
+   Responsive Mobile Layout:
+   Header -> 3D Stage + Controls -> Primary AR CTA -> Family Rogers Card
    ========================================================================== */
 
-@media (max-width: 900px) {
+@media (max-width: 920px) {
+  .app-shell {
+    justify-content: flex-start;
+    padding:
+      max(30px, calc(env(safe-area-inset-top) + 18px))
+      max(16px, env(safe-area-inset-right))
+      max(24px, env(safe-area-inset-bottom))
+      max(16px, env(safe-area-inset-left));
+    gap: 16px;
+  }
+
   .main-layout {
     grid-template-columns: 1fr;
-    gap: 14px;
+    gap: 16px;
+  }
+
+  .stage-card {
+    min-height: auto;
   }
 
   .stage {
-    height: clamp(320px, 49dvh, 460px);
+    min-height: 0;
+    height: 62svh;
+    max-height: 520px;
+  }
+
+  /* Place AR Launch Panel right after 3D Stage on mobile, followed by Family Rogers Card */
+  .side-column {
+    gap: 16px;
+  }
+
+  .ar-card {
+    order: -1;
+    padding: 20px;
   }
 
   .greeting-card {
-    padding: 18px 20px;
-    gap: 8px;
-  }
-
-  .greeting-body {
-    font-size: 0.88rem;
-    line-height: 1.54;
+    padding: 24px 20px;
   }
 }
 
-@media (max-width: 640px) {
-  .app-shell {
-    padding-top: max(26px, calc(env(safe-area-inset-top) + 14px));
-    gap: 12px;
+@media (max-width: 540px) {
+  .eyebrow {
+    font-size: 0.67rem;
+    letter-spacing: 0.15em;
   }
 
-  .top-bar {
-    flex-direction: column;
-    align-items: flex-start;
+  .eyebrow-line {
+    width: 18px;
+  }
+
+  .stage {
+    height: 58svh;
+    min-height: 360px;
+  }
+
+  .stage-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
+    padding: 10px;
   }
 
-  .platform-pill {
-    font-size: 0.72rem;
-    padding: 5px 11px;
+  /* Full-width Spatial Audio pill on second row for clean symmetry */
+  #btn-music {
+    grid-column: 1 / -1;
   }
 
-  .controls-bar {
-    width: 100%;
-    padding: 8px;
-    border-radius: 22px;
-    gap: 8px;
+  .unwrap-cta {
+    padding: 11px 18px 11px 12px;
   }
 
-  .btn-primary {
-    width: 100%;
-    order: -1;
-  }
-
-  .controls-bar .btn:not(.btn-primary) {
-    flex: 1 1 calc(50% - 8px);
-    padding: 11px 12px;
-    font-size: 0.82rem;
+  .unwrap-text strong {
+    font-size: 0.95rem;
   }
 }
 

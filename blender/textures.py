@@ -98,8 +98,8 @@ def generate_walnut_textures(size: int = 512) -> dict:
     return {"albedo": albedo_path, "roughness": rough_path, "normal": normal_path}
 
 
-def generate_crimson_paper_textures(size: int = 512) -> dict:
-    """Luxury crimson-red embossed linen wrapping paper with crisp woven normal map."""
+def generate_pine_paper_textures(size: int = 512) -> dict:
+    """Luxury deep Bavarian pine-green embossed linen wrapping paper with crisp woven normal map."""
     noise = _fbm_tileable(size, size, seed=21, octaves=4, base_freq=8)
     y = np.linspace(0, size, size, endpoint=False)[:, None]
     x = np.linspace(0, size, size, endpoint=False)[None, :]
@@ -107,15 +107,69 @@ def generate_crimson_paper_textures(size: int = 512) -> dict:
     weave_y = np.sin(y * math.pi * 0.5) * 0.5 + 0.5
     linen = (weave_x * 0.5 + weave_y * 0.5) * 0.55 + noise * 0.45
 
-    r = 0.20 + linen * 0.11
-    g = 0.010 + linen * 0.010
-    b = 0.016 + linen * 0.014
-    albedo_path = _save_rgba_png("crimson_paper_albedo", np.stack([r, g, b, np.ones_like(r)], axis=-1))
+    r = 0.014 + linen * 0.022
+    g = 0.085 + linen * 0.075
+    b = 0.042 + linen * 0.036
+    albedo_path = _save_rgba_png("pine_paper_albedo", np.stack([r, g, b, np.ones_like(r)], axis=-1))
 
-    rough = 0.54 + (1.0 - linen) * 0.24
-    rough_path = _save_rgba_png("crimson_paper_roughness", np.stack([rough, rough, rough, np.ones_like(rough)], axis=-1))
+    rough = 0.52 + (1.0 - linen) * 0.24
+    rough_path = _save_rgba_png("pine_paper_roughness", np.stack([rough, rough, rough, np.ones_like(rough)], axis=-1))
 
-    normal_path = _save_rgba_png("crimson_paper_normal", _height_to_normal(linen, strength=2.2))
+    normal_path = _save_rgba_png("pine_paper_normal", _height_to_normal(linen, strength=2.3))
+    return {"albedo": albedo_path, "roughness": rough_path, "normal": normal_path}
+
+
+def generate_terracotta_roof_textures(size: int = 512) -> dict:
+    """Authentic Munich terracotta-red clay roof tiles (Biberschwanz) for Frauenkirche & Altstadt."""
+    rows = 28
+    cols = 20
+    yy = np.linspace(0, rows, size, endpoint=False)[:, None]
+    xx = np.linspace(0, cols, size, endpoint=False)[None, :]
+    row_idx = np.floor(yy).astype(int)
+    xx_s = xx + (row_idx % 2) * 0.5
+    col_idx = np.floor(xx_s).astype(int)
+    fy = yy - np.floor(yy)
+    fx = xx_s - np.floor(xx_s)
+
+    # Scalloped overlapping beaver-tail clay tiles
+    tile_edge = np.clip((fy - 0.08) / 0.10, 0.0, 1.0)
+    tile_gap = np.clip((fx - 0.05) / 0.06, 0.0, 1.0) * np.clip((0.95 - fx) / 0.06, 0.0, 1.0)
+    tile_mask = tile_edge * tile_gap
+
+    rng = np.random.default_rng(103)
+    tvar = rng.uniform(0.76, 1.18, size=(rows + 2, cols + 2)).astype(np.float32)
+    tv = tvar[row_idx % rows, col_idx % cols]
+    noise = _fbm_tileable(size, size, seed=104, octaves=4, base_freq=8)
+    weather = _fbm_tileable(size, size, seed=105, octaves=3, base_freq=4)
+
+    r = (0.36 * tv + noise * 0.08) * (0.78 + 0.22 * tile_mask) * (0.85 + 0.15 * weather)
+    g = (0.125 * tv + noise * 0.04) * (0.72 + 0.28 * tile_mask) * (0.85 + 0.15 * weather)
+    b = (0.078 * tv + noise * 0.025) * (0.72 + 0.28 * tile_mask)
+    albedo_path = _save_rgba_png("terracotta_roof_albedo", np.stack([r, g, b, np.ones_like(r)], axis=-1))
+
+    rough = 0.84 - tile_mask * 0.14 + noise * 0.10
+    rough_path = _save_rgba_png("terracotta_roof_roughness", np.stack([rough, rough, rough, np.ones_like(rough)], axis=-1))
+
+    height = (1.0 - fy) * 0.55 * tile_mask + noise * 0.20
+    normal_path = _save_rgba_png("terracotta_roof_normal", _height_to_normal(height, strength=4.2))
+    return {"albedo": albedo_path, "roughness": rough_path, "normal": normal_path}
+
+
+def generate_plaster_textures(name: str, base_rgb: tuple, seed: int, size: int = 256) -> dict:
+    """Historic Munich Altstadt lime-plaster stucco with subtle masonry weathering."""
+    noise = _fbm_tileable(size, size, seed=seed, octaves=4, base_freq=6)
+    fine = _fbm_tileable(size, size, seed=seed + 1, octaves=3, base_freq=18)
+    var = 0.84 + noise * 0.22 + fine * 0.08
+
+    r = np.clip(base_rgb[0] * var, 0.0, 1.0)
+    g = np.clip(base_rgb[1] * var, 0.0, 1.0)
+    b = np.clip(base_rgb[2] * var, 0.0, 1.0)
+    albedo_path = _save_rgba_png(f"plaster_{name}_albedo", np.stack([r, g, b, np.ones_like(r)], axis=-1))
+
+    rough = 0.72 + (1.0 - noise) * 0.16
+    rough_path = _save_rgba_png(f"plaster_{name}_roughness", np.stack([rough, rough, rough, np.ones_like(rough)], axis=-1))
+
+    normal_path = _save_rgba_png(f"plaster_{name}_normal", _height_to_normal(noise * 0.65 + fine * 0.35, strength=2.2))
     return {"albedo": albedo_path, "roughness": rough_path, "normal": normal_path}
 
 
@@ -209,10 +263,10 @@ def generate_copper_patina_textures(size: int = 512) -> dict:
     streaks = _fbm_tileable(size, size, seed=52, octaves=4, base_freq=14)
     patina = np.clip(noise * 0.58 + streaks * 0.42, 0.0, 1.0)
 
-    # Rich turquoise verdigris with dark oxidized bronze in recesses
-    r = 0.11 + patina * 0.16 - rib * 0.04
-    g = 0.32 + patina * 0.28 - rib * 0.06
-    b = 0.28 + patina * 0.22 - rib * 0.05
+    # Vivid emerald-green Munich copper patina (Frauenkirche onion domes & Alter Peter)
+    r = 0.10 + patina * 0.15 - rib * 0.03
+    g = 0.38 + patina * 0.30 - rib * 0.06
+    b = 0.25 + patina * 0.18 - rib * 0.04
     albedo_path = _save_rgba_png("copper_patina_albedo", np.stack([r, g, b, np.ones_like(r)], axis=-1))
 
     rough = 0.34 + patina * 0.34
@@ -396,13 +450,17 @@ def generate_all_textures() -> dict:
     """Generate all procedural PBR texture maps and return their file paths."""
     return {
         "walnut": generate_walnut_textures(512),
-        "crimson_paper": generate_crimson_paper_textures(512),
-        "brick": generate_brick_textures(512),
-        "limestone": generate_limestone_textures(512),
-        "copper_patina": generate_copper_patina_textures(512),
-        "cobblestone": generate_cobblestone_snow_textures(512),
-        "snow": generate_snow_sparkle_textures(512),
-        "timber": generate_timber_textures(512),
-        "awning_striped": generate_awning_striped_textures(512),
+        "pine_paper": generate_pine_paper_textures(512),
+        "brick": generate_brick_textures(256),
+        "terracotta_roof": generate_terracotta_roof_textures(256),
+        "limestone": generate_limestone_textures(256),
+        "copper_patina": generate_copper_patina_textures(256),
+        "plaster_ochre": generate_plaster_textures("ochre", (0.76, 0.56, 0.30), seed=111, size=256),
+        "plaster_cream": generate_plaster_textures("cream", (0.82, 0.76, 0.64), seed=121, size=256),
+        "plaster_rose": generate_plaster_textures("rose", (0.64, 0.36, 0.30), seed=131, size=256),
+        "cobblestone": generate_cobblestone_snow_textures(256),
+        "snow": generate_snow_sparkle_textures(256),
+        "timber": generate_timber_textures(256),
+        "awning_striped": generate_awning_striped_textures(256),
         "clock_face": generate_clock_face_texture(256),
     }

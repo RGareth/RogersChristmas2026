@@ -1,11 +1,13 @@
 /**
  * Munich Christmas Snow Globe — WebAR Controller
  * Handles:
+ * - Crisp hero camera framing on load & smooth close-up framing on Snowfall reveal
  * - Cross-platform AR launch (iOS/iPadOS/visionOS Quick Look + Android Scene Viewer with spatial sound)
  * - No-spoiler initial state + one-shot Unwrap -> one-shot Snowfall (never loops back to gift box)
- * - Rock-solid HTML5 <audio> playback unlocked synchronously on tap (music + shake SFX)
+ * - Rock-solid HTML5 <audio> playback unlocked synchronously on tap, progressively enhanced
+ *   with a real-time Web Audio HRTF PannerNode driven by <model-viewer> camera-change orbit
  * - "Shake Globe" button + physical phone shake (DeviceMotionEvent with iOS 13+ permission)
- * - QR sharing modal & warm snowfall canvas backdrop
+ * - QR sharing modal & subtle snowfall canvas backdrop
  */
 (function () {
   'use strict';
@@ -18,6 +20,17 @@
   };
 
   const AR_TITLE = 'Munich Christmas Snow Globe';
+
+  const CAMERA_PRESETS = {
+    wrapped: {
+      orbit: '18deg 74deg 0.42m',
+      target: '0m 0.11m 0m',
+    },
+    revealed: {
+      orbit: '14deg 75deg 0.36m',
+      target: '0m 0.105m 0m',
+    },
+  };
 
   // DOM references
   const viewerStage = document.getElementById('viewer-stage');
@@ -99,42 +112,132 @@
   function updatePlatformBadges() {
     if (platform.isVisionOS) {
       platformLabel.textContent = 'Apple Vision Pro · AR Quick Look Ready';
-      compatNote.textContent = 'Tap "Place Present in AR" to open in Spatial AR Quick Look with embedded music';
+      compatNote.textContent = 'Tap "Place Present in AR" for Spatial AR Quick Look with embedded music';
     } else if (platform.isIOS) {
       platformLabel.textContent = 'iPhone / iPad · AR Quick Look Ready';
-      compatNote.textContent = 'Tap "Place Present in AR" to unwrap on your table or floor with spatial audio';
+      compatNote.textContent = 'Tap "Place Present in AR" to place on your table or floor with spatial audio';
     } else if (platform.isAndroid) {
       platformLabel.textContent = 'Android · Google Scene Viewer Ready';
       compatNote.textContent = 'Tap "Place Present in AR" to launch Google Scene Viewer with Christmas music';
     } else {
-      platformLabel.textContent = 'Desktop Preview · Scan QR for AR';
-      compatNote.textContent = 'Works on iPhone, iPad, Apple Vision Pro & Android — scan QR to view in AR';
+      platformLabel.textContent = 'Desktop Preview · Scan QR for Mobile AR';
+      compatNote.textContent = 'iPhone, iPad, Apple Vision Pro & Android — scan QR to view in AR';
     }
 
     if (audioTip) {
-      audioTip.textContent = 'Tip: turn off Silent Mode on iPhone to hear spatial Christmas music in AR';
+      audioTip.textContent = 'Turn off Silent Mode on iPhone to hear spatial music in AR';
     }
   }
 
   /* ------------------------------------------------------------------------
-     2. Rock-Solid HTML5 Audio Controller (Synchronous Tap Unlock)
+     2. Real-Time 3D Spatial Audio (HTML5 <audio> + Web Audio HRTF PannerNode)
      ------------------------------------------------------------------------ */
+  const spatialAudio = {
+    ctx: null,
+    source: null,
+    panner: null,
+    connected: false,
+    failed: false,
+
+    attachIfPossible() {
+      if (this.connected || this.failed || !christmasAudio) return;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) {
+        this.failed = true;
+        return;
+      }
+
+      try {
+        if (!this.ctx) {
+          this.ctx = new AudioCtx();
+        }
+
+        const connectGraph = () => {
+          if (this.connected || this.failed || !this.ctx) return;
+          if (this.ctx.state !== 'running') return;
+          try {
+            this.source = this.ctx.createMediaElementSource(christmasAudio);
+            this.panner = this.ctx.createPanner();
+            this.panner.panningModel = 'HRTF';
+            this.panner.distanceModel = 'inverse';
+            this.panner.refDistance = 0.65;
+            this.panner.maxDistance = 10;
+            this.panner.rolloffFactor = 0.85;
+            this.panner.coneInnerAngle = 360;
+
+            this.source.connect(this.panner);
+            this.panner.connect(this.ctx.destination);
+            this.connected = true;
+            this.updateFromCamera();
+          } catch (_) {
+            // Fall back safely to raw HTML5 <audio> output
+            this.failed = true;
+          }
+        };
+
+        if (this.ctx.state === 'running') {
+          connectGraph();
+        } else if (typeof this.ctx.resume === 'function') {
+          const p = this.ctx.resume();
+          if (p && typeof p.then === 'function') {
+            p.then(connectGraph).catch(() => {
+              // Keep raw HTML5 <audio> playing untouched
+            });
+          }
+        }
+      } catch (_) {
+        this.failed = true;
+      }
+    },
+
+    updateFromCamera() {
+      if (!this.connected || !this.panner || !this.ctx || !viewer) return;
+      if (typeof viewer.getCameraOrbit !== 'function') return;
+
+      try {
+        const orbit = viewer.getCameraOrbit();
+        if (!orbit) return;
+
+        const theta = Number.isFinite(orbit.theta) ? orbit.theta : 0;
+        const phi = Number.isFinite(orbit.phi) ? orbit.phi : Math.PI / 2;
+        const rawRadius = Number.isFinite(orbit.radius) ? orbit.radius : 0.42;
+
+        // Map viewer orbit radius into a pleasant 3D spatial soundstage distance
+        const r = Math.max(0.6, Math.min(2.2, rawRadius * 2.5));
+        const x = Math.sin(theta) * r;
+        const height = Math.cos(phi) * 0.65;
+        const z = Math.cos(theta) * r;
+
+        const now = this.ctx.currentTime;
+        if (this.panner.positionX && typeof this.panner.positionX.setTargetAtTime === 'function') {
+          this.panner.positionX.setTargetAtTime(x, now, 0.04);
+          this.panner.positionY.setTargetAtTime(height, now, 0.04);
+          this.panner.positionZ.setTargetAtTime(z, now, 0.04);
+        } else if (typeof this.panner.setPosition === 'function') {
+          this.panner.setPosition(x, height, z);
+        }
+      } catch (_) {
+        // Ignore transient orbit read errors
+      }
+    },
+  };
+
   const musicController = {
     isPlaying: false,
 
     updateUI() {
       if (!btnMusic || !btnMusicLabel) return;
       btnMusic.setAttribute('aria-pressed', String(this.isPlaying));
-      btnMusicLabel.textContent = this.isPlaying ? 'Music On' : 'Music Off';
+      btnMusicLabel.textContent = this.isPlaying ? 'Spatial Audio On' : 'Spatial Audio Off';
     },
 
     /**
      * MUST be invoked synchronously inside a click/tap handler so iOS Safari
-     * and desktop browsers unlock audio immediately.
+     * and desktop browsers unlock HTML5 audio immediately.
      */
     playSync() {
       if (!christmasAudio) return;
-      christmasAudio.volume = 0.9;
+      christmasAudio.volume = 0.92;
       let playPromise;
       try {
         playPromise = christmasAudio.play();
@@ -147,17 +250,21 @@
       this.isPlaying = true;
       this.updateUI();
 
+      // Progressively enhance with HRTF 3D spatial PannerNode once playing
       if (playPromise && typeof playPromise.then === 'function') {
         playPromise
           .then(() => {
             this.isPlaying = true;
             this.updateUI();
+            spatialAudio.attachIfPossible();
           })
           .catch(() => {
             this.isPlaying = false;
             this.updateUI();
-            showToast('Tap "Music Off" to enable Christmas music.');
+            showToast('Tap "Spatial Audio Off" to enable Christmas music.');
           });
+      } else {
+        spatialAudio.attachIfPossible();
       }
     },
 
@@ -181,6 +288,7 @@
     christmasAudio.addEventListener('play', () => {
       musicController.isPlaying = true;
       musicController.updateUI();
+      spatialAudio.attachIfPossible();
     });
     christmasAudio.addEventListener('pause', () => {
       musicController.isPlaying = false;
@@ -255,8 +363,8 @@
   }
 
   /* ------------------------------------------------------------------------
-     4. Animation State Machine: Wrapped -> Unwrap (1x) -> Snowfall (1x)
-        Never loops back to the gift box!
+     4. Camera Framing & Animation State Machine
+        Wrapped -> Unwrap (1x) -> Snowfall (1x, smooth close-up hero framing)
      ------------------------------------------------------------------------ */
   const animState = {
     modelLoaded: false,
@@ -265,6 +373,18 @@
     unwrapName: null,
     snowfallName: null,
   };
+
+  function applyCameraPreset(presetName, jump = false) {
+    if (!viewer) return;
+    const preset = CAMERA_PRESETS[presetName];
+    if (!preset) return;
+
+    viewer.cameraTarget = preset.target;
+    viewer.cameraOrbit = preset.orbit;
+    if (jump && typeof viewer.jumpCameraToGoal === 'function') {
+      viewer.jumpCameraToGoal();
+    }
+  }
 
   function resolveAnimationNames() {
     if (!viewer || !Array.isArray(viewer.availableAnimations)) return;
@@ -305,6 +425,7 @@
     animState.phase = 'unwrapping';
     setShakeEnabled(false);
     hideUnwrapOverlay();
+    applyCameraPreset('wrapped', false);
 
     if (animState.unwrapName) {
       viewer.animationName = animState.unwrapName;
@@ -319,8 +440,10 @@
     if (!viewer) return;
     resolveAnimationNames();
 
+    // Gently frame/zoom closer so the revealed Munich Snow Globe fills ~72% of the stage
+    applyCameraPreset('revealed', false);
+
     if (!animState.snowfallName) {
-      // Single-animation fallback: stay on the revealed end frame
       animState.phase = 'settled';
       setShakeEnabled(true);
       return;
@@ -383,6 +506,10 @@
       if (progressWrap) progressWrap.classList.add('hide');
       resolveAnimationNames();
 
+      // Lock crisp initial hero framing immediately on load
+      applyCameraPreset('wrapped', true);
+      spatialAudio.updateFromCamera();
+
       if (animState.pendingUnwrap) {
         animState.pendingUnwrap = false;
         startUnwrapAnimation();
@@ -398,9 +525,13 @@
       }
     });
 
+    viewer.addEventListener('camera-change', () => {
+      spatialAudio.updateFromCamera();
+    });
+
     viewer.addEventListener('finished', () => {
       if (animState.phase === 'unwrapping') {
-        // Unwrap finished -> transition smoothly into one-shot Snowfall (never loops back to box!)
+        // Unwrap finished -> transition smoothly into one-shot Snowfall + close-up hero framing
         startSnowfallOnce();
       } else if (animState.phase === 'snowing') {
         // Snowfall finished & settled onto the ground -> stay settled until shaken
@@ -424,7 +555,6 @@
   let shakeVisualTimer = null;
 
   function triggerShakeGlobe(source) {
-    // Only allow shaking once unwrapped
     if (animState.phase === 'wrapped' || animState.phase === 'unwrapping') {
       return;
     }
@@ -436,7 +566,6 @@
     // 1. Crisp visual wobble animation on the viewer stage
     if (viewerStage) {
       viewerStage.classList.remove('is-shaking');
-      // Force reflow so consecutive shakes restart the CSS animation cleanly
       void viewerStage.offsetWidth;
       viewerStage.classList.add('is-shaking');
       clearTimeout(shakeVisualTimer);
@@ -459,7 +588,6 @@
           viewer.play({ repetitions: 1 });
         }
       } else if (animState.unwrapName) {
-        // Safe single-animation fallback
         viewer.currentTime = 0;
         if (typeof viewer.play === 'function') {
           viewer.play({ repetitions: 1 });
@@ -518,7 +646,7 @@
             }
           })
           .catch(() => {
-            // Permission declined or unavailable; button shake still works great
+            // Permission declined or unavailable; button shake still works
           });
       } catch (_) {
         // Ignore
@@ -528,7 +656,6 @@
     }
   }
 
-  // On non-iOS browsers that do not require permission, attach immediately
   if (
     typeof window.DeviceMotionEvent !== 'undefined' &&
     typeof window.DeviceMotionEvent.requestPermission !== 'function'
@@ -551,7 +678,7 @@
       try {
         qrContainer.innerHTML = window.QRCode.toSVG(shareUrl, {
           margin: 3,
-          fg: '#261114',
+          fg: '#0b2119',
           bg: '#ffffff',
         });
       } catch (_) {
@@ -605,7 +732,7 @@
     btnNativeShare.addEventListener('click', async () => {
       try {
         await navigator.share({
-          title: 'Frohe Weihnachten from Munich',
+          title: 'Frohe Weihnachten aus München',
           text: 'Unwrap this interactive Munich Christmas Snow Globe in AR — from Family Rogers!',
           url: window.location.href,
         });
@@ -616,7 +743,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     7. Warm Falling Snow Canvas Backdrop
+     7. Subtle Falling Snow Canvas Backdrop
      ------------------------------------------------------------------------ */
   function initSnowCanvas() {
     const canvas = document.getElementById('snow-canvas');
@@ -629,7 +756,7 @@
     let width = 0;
     let height = 0;
     const flakes = [];
-    const FLAKE_COUNT = 54;
+    const FLAKE_COUNT = 48;
 
     function resize() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -644,11 +771,11 @@
       return {
         x: Math.random() * width,
         y: randomY ? Math.random() * height : -10,
-        r: 0.9 + Math.random() * 2.1,
-        vy: 0.34 + Math.random() * 0.7,
-        vx: (Math.random() - 0.5) * 0.32,
+        r: 0.85 + Math.random() * 1.9,
+        vy: 0.3 + Math.random() * 0.62,
+        vx: (Math.random() - 0.5) * 0.28,
         phase: Math.random() * Math.PI * 2,
-        alpha: 0.18 + Math.random() * 0.5,
+        alpha: 0.14 + Math.random() * 0.42,
       };
     }
 
@@ -660,8 +787,8 @@
     function frame() {
       ctx.clearRect(0, 0, width, height);
       for (const f of flakes) {
-        f.phase += 0.012;
-        f.x += f.vx + Math.sin(f.phase) * 0.26;
+        f.phase += 0.011;
+        f.x += f.vx + Math.sin(f.phase) * 0.24;
         f.y += f.vy;
 
         if (f.y > height + 8) {
@@ -673,8 +800,7 @@
 
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        // Warm candlelight-tinted snow
-        ctx.fillStyle = `rgba(255, 245, 228, ${f.alpha.toFixed(2)})`;
+        ctx.fillStyle = `rgba(246, 242, 232, ${f.alpha.toFixed(2)})`;
         ctx.fill();
       }
       rafId = requestAnimationFrame(frame);

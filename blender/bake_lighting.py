@@ -19,9 +19,13 @@ BAKE_TARGETS = [
     ("Diorama_SnowGround", 1024),
     ("Diorama_CobblestonePlaza", 512),
     ("Frauenkirche_Brick", 512),
-    ("Frauenkirche_RoofSnow", 512),
+    ("Frauenkirche_TerracottaRoof", 512),
     ("Rathaus_Limestone", 512),
-    ("Rathaus_RoofSnow", 512),
+    ("AlterPeter_TowerCream", 512),
+    ("Altstadt_HousesOchre", 512),
+    ("Altstadt_HousesCream", 512),
+    ("Altstadt_HousesRose", 512),
+    ("Altstadt_TerracottaRoofs", 512),
     ("Christkindlmarkt_Timber", 512),
     ("Christkindlmarkt_SnowRoofs", 512),
     ("SnowGlobe_WalnutBase", 512),
@@ -70,10 +74,10 @@ def _create_bake_lights(col: bpy.types.Collection) -> list:
 
     # Warm golden pools at the 4 Christkindlmarkt stalls
     stall_lights = [
-        (0.022, -0.018, 0.053, 0.14),
-        (0.032, 0.000, 0.053, 0.14),
-        (-0.033, -0.002, 0.053, 0.14),
-        (0.011, -0.027, 0.053, 0.14),
+        ( 0.020, -0.017, 0.053, 0.14),
+        ( 0.026, -0.002, 0.053, 0.14),
+        (-0.018, -0.004, 0.053, 0.14),
+        ( 0.008, -0.028, 0.053, 0.14),
     ]
     for i, (x, y, z, e) in enumerate(stall_lights):
         add_point(f"Bake_StallGlow_{i}", (x, y, z), e, (1.0, 0.62, 0.18), radius=0.006)
@@ -81,19 +85,20 @@ def _create_bake_lights(col: bpy.types.Collection) -> list:
     # Warm golden streetlamp pools on Marienplatz snow & cobblestones
     lamp_lights = [
         (-0.013, -0.025, 0.060, 0.11),
-        (0.013, -0.003, 0.060, 0.11),
-        (-0.014, 0.003, 0.060, 0.10),
-        (0.000, -0.032, 0.060, 0.11),
+        ( 0.013, -0.003, 0.060, 0.11),
+        (-0.014,  0.003, 0.060, 0.10),
+        ( 0.000, -0.032, 0.060, 0.11),
     ]
     for i, (x, y, z, e) in enumerate(lamp_lights):
         add_point(f"Bake_LampGlow_{i}", (x, y, z), e, (1.0, 0.72, 0.28), radius=0.005)
 
     # Warm Christmas tree fairy-light glow
-    add_point("Bake_TreeGlow", (-0.024, -0.015, 0.068), 0.16, (1.0, 0.74, 0.26), radius=0.012)
+    add_point("Bake_TreeGlow", (-0.014, -0.023, 0.068), 0.16, (1.0, 0.74, 0.26), radius=0.012)
 
-    # Soft golden glow near Rathaus Glockenspiel & Frauenkirche front
-    add_point("Bake_RathausGlow", (0.014, 0.009, 0.072), 0.12, (1.0, 0.70, 0.24), radius=0.010)
-    add_point("Bake_FrauenkircheGlow", (-0.026, 0.004, 0.072), 0.09, (1.0, 0.68, 0.24), radius=0.010)
+    # Soft golden glow near Rathaus Glockenspiel, Frauenkirche front & Alter Peter
+    add_point("Bake_RathausGlow", (0.020, 0.006, 0.072), 0.12, (1.0, 0.70, 0.24), radius=0.010)
+    add_point("Bake_FrauenkircheGlow", (-0.020, 0.006, 0.072), 0.09, (1.0, 0.68, 0.24), radius=0.010)
+    add_point("Bake_AlterPeterGlow", (-0.030, -0.022, 0.068), 0.08, (1.0, 0.70, 0.28), radius=0.009)
 
     # Crisp cool-winter sky directional key light casting realistic contact shadows across Marienplatz
     sun_d = bpy.data.lights.new(name="Bake_WinterSkyKey", type="SUN")
