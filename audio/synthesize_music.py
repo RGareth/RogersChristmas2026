@@ -1000,7 +1000,140 @@ def build_orchestral_score():
     }
 
 
-def render_all_buses(repo_root: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def load_tiny_voice(aiff_path: Path, pitch_ratio: float = 1.42) -> np.ndarray:
+    """
+    Convert a native macOS speech clip into a charming, intelligible 'very small person
+    inside a snow globe' voice using formant+pitch upward scaling (smaller vocal tract)
+    and gentle glass-dome micro-chamber EQ.
+    """
+    if not aiff_path.exists():
+        return np.zeros(0, dtype=np.float64)
+    ffmpeg = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
+    inv_tempo = max(0.5, min(2.0, 1.0 / pitch_ratio))
+    af = (
+        f"aresample={SAMPLE_RATE},"
+        f"asetrate={int(round(SAMPLE_RATE * pitch_ratio))},"
+        f"aresample={SAMPLE_RATE},"
+        f"atempo={inv_tempo:.5f},"
+        f"highpass=f=280,"
+        f"equalizer=f=2900:t=q:w=1.4:g=3.0,"
+        f"lowpass=f=11500"
+    )
+    with tempfile.TemporaryDirectory(prefix="tiny_voice_") as tmp:
+        wav_out = Path(tmp) / "voice.wav"
+        subprocess.run(
+            [
+                ffmpeg, "-y", "-loglevel", "error",
+                "-i", str(aiff_path),
+                "-af", af,
+                "-f", "wav", "-acodec", "pcm_f32le",
+                "-ar", str(SAMPLE_RATE), "-ac", "1",
+                str(wav_out),
+            ],
+            check=True,
+        )
+        raw = wav_out.read_bytes()
+        pos = 12
+        sig = np.zeros(0, dtype=np.float64)
+        while pos + 8 <= len(raw):
+            cid = raw[pos:pos + 4]
+            csz = struct.unpack_from("<I", raw, pos + 4)[0]
+            pos += 8
+            if cid == b"data":
+                sig = np.frombuffer(raw[pos:pos + csz], dtype="<f4").astype(np.float64)
+                break
+            pos += csz + (csz & 1)
+
+    if len(sig) == 0:
+        return sig
+
+    # Trim leading/trailing silence cleanly
+    peak = float(np.max(np.abs(sig)))
+    if peak < 1e-6:
+        return np.zeros(0, dtype=np.float64)
+    nz = np.where(np.abs(sig) > peak * 0.015)[0]
+    if len(nz) > 0:
+        pad = int(0.025 * SAMPLE_RATE)
+        i0 = max(0, int(nz[0]) - pad)
+        i1 = min(len(sig), int(nz[-1]) + pad)
+        sig = sig[i0:i1].copy()
+
+    # Subtle glass-dome micro-chamber slap (16 ms & 29 ms) so it sounds like they're inside the globe!
+    pad_tail = int(0.06 * SAMPLE_RATE)
+    out = np.zeros(len(sig) + pad_tail, dtype=np.float64)
+    out[:len(sig)] += sig
+    d1 = int(0.016 * SAMPLE_RATE)
+    d2 = int(0.029 * SAMPLE_RATE)
+    out[d1:d1 + len(sig)] += sig * 0.14
+    out[d2:d2 + len(sig)] += sig * 0.08
+
+    # Smooth 12 ms fade-in / 24 ms fade-out & normalize to 0.85
+    fi = min(int(0.012 * SAMPLE_RATE), len(out) // 4)
+    fo = min(int(0.024 * SAMPLE_RATE), len(out) // 3)
+    if fi > 1:
+        out[:fi] *= np.linspace(0.0, 1.0, fi)
+    if fo > 1:
+        out[-fo:] *= np.linspace(1.0, 0.0, fo)
+    p2 = float(np.max(np.abs(out)))
+    if p2 > 1e-6:
+        out *= 0.85 / p2
+    return out
+
+
+def render_family_voices_bus(repo_root: Path) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Build the 48s tiny-person Family Rogers greeting bus (English, German, Finnish):
+      - Dad (en_GB, 'Happy Christmas!')
+      - Mom (de_DE, 'Frohe Weihnachten!')
+      - Daughter (fi_FI, 'Hyvää joulua!')
+      - Son (en_US youthful, 'Happy Christmas!')
+    Returns (voices_stereo (2, N), voices_mono (N,)).
+    """
+    voices_dir = repo_root / "audio" / "voices"
+    clips = {
+        "dad": load_tiny_voice(voices_dir / "en_dad.aiff", pitch_ratio=1.44),
+        "mom": load_tiny_voice(voices_dir / "de_mom.aiff", pitch_ratio=1.38),
+        "daughter": load_tiny_voice(voices_dir / "fi_daughter.aiff", pitch_ratio=1.44),
+        "son": load_tiny_voice(voices_dir / "en_junior.aiff", pitch_ratio=1.28),
+    }
+
+    voices_stereo = np.zeros((2, N_SAMPLES), dtype=np.float64)
+    voices_mono = np.zeros(N_SAMPLES, dtype=np.float64)
+
+    # 3 heartwarming rounds across the 48s loop (Round 1 starts right after the 4.5s unwrap!)
+    schedule = [
+        # Round 1: right after unwrap reveal!
+        (5.3,  "dad",      -14.0, 0.44),
+        (7.1,  "mom",      +14.0, 0.44),
+        (9.1,  "daughter", +26.0, 0.44),
+        # Round 2: warm mid-piece greeting as O Tannenbaum begins
+        (23.2, "mom",      +14.0, 0.42),
+        (25.1, "daughter", +26.0, 0.42),
+        (26.9, "son",      -24.0, 0.44),
+        # Round 3: cozy finale before seamless loop
+        (39.4, "daughter", +24.0, 0.42),
+        (41.1, "dad",      -14.0, 0.42),
+        (42.9, "mom",      +14.0, 0.42),
+    ]
+
+    placed = 0
+    for start_sec, who, az_deg, gain in schedule:
+        clip = clips.get(who)
+        if clip is None or len(clip) == 0:
+            continue
+        start_idx = int(round(start_sec * SAMPLE_RATE))
+        vl, vr = binaural_spatialize(
+            clip * gain, azimuth_deg=az_deg, elevation_deg=6.0, distance_m=1.12, early_reflections=0.08, circular=False
+        )
+        add_circular_stereo(voices_stereo, start_idx, vl, vr)
+        add_circular_mono(voices_mono, start_idx, clip * gain)
+        placed += 1
+
+    print(f"  Mixed {placed} tiny Family Rogers greetings (English / German / Finnish) into snow globe audio.")
+    return voices_stereo, voices_mono
+
+
+def render_all_buses(repo_root: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """
     Render all orchestral stems via Apple Logic Pro / CoreAudio offline sampler,
     fold tails circularly for 100% seamless looping, and mix into:
@@ -1185,10 +1318,16 @@ def render_all_buses(repo_root: Path) -> tuple[np.ndarray, np.ndarray, np.ndarra
     stereo_mix[1] += sl_r
     chimes_mono += sleigh_mono * 0.65
 
-    # --- 14. Lush Symphony Hall Convolution Reverb + Studio Mastering EQ + Peak Normalization ---
+    # --- 14. Lush Symphony Hall Convolution Reverb + Studio Mastering EQ + Tiny Family Voices ---
     print("Applying Symphony Hall convolution reverb & orchestral mastering chain...")
     stereo_mix = apply_circular_reverb_stereo(stereo_mix, wet_mix=0.29)
     stereo_mix = apply_orchestral_master_eq_stereo(stereo_mix)
+
+    # Layer the 4 tiny Family Rogers voices (English, German, Finnish) cleanly in front of the
+    # hall reverb so every tiny greeting ("Happy Christmas!", "Frohe Weihnachten!", "Hyvää joulua!")
+    # stays crisp, adorable, and intelligible inside the snow globe!
+    voices_stereo, voices_mono = render_family_voices_bus(repo_root)
+    stereo_mix += voices_stereo * 0.62
     stereo_mix = normalize_peak_dbfs(stereo_mix, peak_dbfs=-1.0, soft_sat=1.10)
 
     main_mono = apply_circular_reverb_mono(main_mono, wet_mix=0.24)
@@ -1199,7 +1338,10 @@ def render_all_buses(repo_root: Path) -> tuple[np.ndarray, np.ndarray, np.ndarra
     chimes_mono = apply_orchestral_master_eq_mono(chimes_mono)
     chimes_mono = normalize_peak_dbfs(chimes_mono, peak_dbfs=-1.0, soft_sat=1.05)
 
-    return stereo_mix, main_mono, chimes_mono
+    if float(np.max(np.abs(voices_mono))) > 1e-6:
+        voices_mono = normalize_peak_dbfs(voices_mono, peak_dbfs=-1.2, soft_sat=1.04)
+
+    return stereo_mix, main_mono, chimes_mono, voices_mono
 
 
 def write_wav(path: Path, stereo: np.ndarray) -> None:
@@ -1375,12 +1517,13 @@ def main() -> None:
     m4a_audio_path = repo_root / "audio" / "christmas_loop.m4a"
     m4a_mono_path = repo_root / "audio" / "christmas_loop_mono.m4a"
     chimes_mono_path = repo_root / "audio" / "munich_chimes_mono.m4a"
+    voices_mono_path = repo_root / "audio" / "family_voices_mono.m4a"
     m4a_web_path = repo_root / "web" / "assets" / "christmas_loop.m4a"
     mp3_web_path = repo_root / "web" / "assets" / "christmas_loop.mp3"
     shake_mp3_path = repo_root / "web" / "assets" / "shake_sfx.mp3"
 
-    print(f"Synthesizing {DURATION:.1f}s Full Symphonic Orchestral 3D Binaural Christmas arrangement at {SAMPLE_RATE} Hz...")
-    stereo, main_mono, chimes_mono = render_all_buses(repo_root)
+    print(f"Synthesizing {DURATION:.1f}s Full Symphonic Orchestral 3D Binaural Christmas arrangement + Tiny Family Voices at {SAMPLE_RATE} Hz...")
+    stereo, main_mono, chimes_mono, voices_mono = render_all_buses(repo_root)
 
     diff_l = abs(float(stereo[0, 0] - stereo[0, -1]))
     diff_r = abs(float(stereo[1, 0] - stereo[1, -1]))
@@ -1439,9 +1582,11 @@ def main() -> None:
     shutil.copy2(m4a_audio_path, m4a_web_path)
     print(f"Wrote {m4a_audio_path} & {m4a_web_path} ({m4a_audio_path.stat().st_size / 1e3:.1f} KB, 256 kbps)")
 
-    # Encode the TWO separate mono spatial stems for Apple USDZ SpatialAudio
+    # Encode the THREE separate mono spatial stems for Apple USDZ SpatialAudio
     encode_mono_m4a(main_mono, m4a_mono_path, bitrate_kbps=128)
     encode_mono_m4a(chimes_mono, chimes_mono_path, bitrate_kbps=96)
+    if float(np.max(np.abs(voices_mono))) > 1e-6:
+        encode_mono_m4a(voices_mono, voices_mono_path, bitrate_kbps=96)
 
     # Generate orchestral snow-globe shake SFX
     generate_shake_sfx_mp3(repo_root, shake_mp3_path)

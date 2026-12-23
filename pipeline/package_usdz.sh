@@ -7,10 +7,11 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 RAW_USDZ="${1:-${REPO_ROOT}/web/assets/munich-snowglobe-raw.usdz}"
 AUDIO_M4A="${REPO_ROOT}/audio/christmas_loop_mono.m4a"
 CHIMES_M4A="${REPO_ROOT}/audio/munich_chimes_mono.m4a"
+VOICES_M4A="${REPO_ROOT}/audio/family_voices_mono.m4a"
 OUT_USDZ="${2:-${REPO_ROOT}/web/assets/munich-snowglobe.usdz}"
 
 if [[ "${3:-}" == "--rebuild-audio" || ! -f "${AUDIO_M4A}" || ! -f "${CHIMES_M4A}" ]]; then
-  echo "==> Synthesizing 3D binaural Christmas audio + 2 mono USDZ stems + shake SFX..."
+  echo "==> Synthesizing 3D binaural Christmas audio + mono USDZ stems + tiny family voices..."
   python3 "${REPO_ROOT}/audio/synthesize_music.py"
 fi
 
@@ -20,11 +21,17 @@ if [[ ! -f "${RAW_USDZ}" ]]; then
   exit 1
 fi
 
-echo "==> Packaging USDZ with dual SpatialAudio (ChristmasMusic + MunichChimes) & optical glass override..."
+echo "==> Packaging USDZ with 3D SpatialAudio (ChristmasMusic + MunichChimes + FamilyVoices) & optical glass override..."
+VOICES_ARGS=()
+if [[ -f "${VOICES_M4A}" ]]; then
+  VOICES_ARGS+=(--voices "${VOICES_M4A}" --voices-gain 1.0 --voices-position "0.002,0.055,0.033")
+fi
+
 python3 "${REPO_ROOT}/pipeline/embed_usdz_audio.py" \
   --input "${RAW_USDZ}" \
   --audio "${AUDIO_M4A}" \
   --chimes "${CHIMES_M4A}" \
+  "${VOICES_ARGS[@]}" \
   --gain 0.0 \
   --position "0.0,0.10,0.02" \
   --chimes-gain -1.5 \

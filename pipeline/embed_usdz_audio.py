@@ -430,6 +430,12 @@ def main() -> None:
         help="Secondary mono M4A AAC audio file (MunichChimes)",
     )
     parser.add_argument(
+        "--voices",
+        type=Path,
+        default=None,
+        help="Optional 3rd mono M4A AAC audio file (FamilyVoices positioned at the 4 mini figures)",
+    )
+    parser.add_argument(
         "--output",
         type=Path,
         default=repo_root / "web" / "assets" / "munich-snowglobe.usdz",
@@ -449,6 +455,13 @@ def main() -> None:
         default="-0.045,0.145,-0.02",
         help="MunichChimes position in meters (x,y,z in Y-up)",
     )
+    parser.add_argument("--voices-gain", type=float, default=1.0, help="FamilyVoices gain in dB")
+    parser.add_argument(
+        "--voices-position",
+        type=str,
+        default="0.002,0.055,0.033",
+        help="FamilyVoices position in meters (x,y,z in Y-up, beside the Christmas tree)",
+    )
     parser.add_argument("--max-mb", type=float, default=18.0, help="Maximum allowed USDZ size in MB")
     args = parser.parse_args()
 
@@ -466,6 +479,15 @@ def main() -> None:
             pos_meters=_parse_pos(args.chimes_position),
         ),
     ]
+    if args.voices is not None and args.voices.exists():
+        sources.append(
+            SpatialAudioSource(
+                prim_name="FamilyVoices",
+                audio_path=args.voices,
+                gain=args.voices_gain,
+                pos_meters=_parse_pos(args.voices_position),
+            )
+        )
 
     embed_audio_in_usdz(
         input_usdz=args.input,
