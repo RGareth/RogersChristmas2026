@@ -22,13 +22,15 @@
   const AR_TITLE = 'Munich Christmas Snow Globe';
 
   const CAMERA_PRESETS = {
+    // Matches poster.webp Cycles camera (0.28, -0.54, 0.28) -> (0, 0, 0.125) at 36deg FOV
     wrapped: {
-      orbit: '18deg 74deg 0.42m',
-      target: '0m 0.11m 0m',
+      orbit: '27deg 76deg 0.63m',
+      target: '0m 0.125m 0m',
     },
+    // Reveals the ENTIRE snow globe + walnut base + embossed "MÜNCHEN" nameplate cleanly
     revealed: {
-      orbit: '14deg 75deg 0.36m',
-      target: '0m 0.105m 0m',
+      orbit: '6deg 79deg 0.44m',
+      target: '0m 0.092m 0m',
     },
   };
 
@@ -130,12 +132,19 @@
   }
 
   /* ------------------------------------------------------------------------
-     2. Real-Time 3D Spatial Audio (HTML5 <audio> + Web Audio HRTF PannerNode)
+     2. Hi-Fi Stereo-Preserving Spatial Audio (HTML5 <audio> + StereoPannerNode
+        + smooth distance GainNode + zero-click Web Audio shake SFX buffer)
+        NOTE: christmas_loop.mp3 is already a 48kHz 3D binaural stereo orchestra;
+        using StereoPannerNode preserves full stereo width and clarity (avoiding
+        mono-collapsing HRTF PannerNode comb-filtering / "AM radio" coloration).
      ------------------------------------------------------------------------ */
   const spatialAudio = {
     ctx: null,
     source: null,
-    panner: null,
+    stereoPanner: null,
+    gainNode: null,
+    shakeBuffer: null,
+    shakeLoading: false,
     connected: false,
     failed: false,
 
@@ -157,18 +166,21 @@
           if (this.ctx.state !== 'running') return;
           try {
             this.source = this.ctx.createMediaElementSource(christmasAudio);
-            this.panner = this.ctx.createPanner();
-            this.panner.panningModel = 'HRTF';
-            this.panner.distanceModel = 'inverse';
-            this.panner.refDistance = 0.65;
-            this.panner.maxDistance = 10;
-            this.panner.rolloffFactor = 0.85;
-            this.panner.coneInnerAngle = 360;
+            this.gainNode = this.ctx.createGain();
+            this.gainNode.gain.value = 1.0;
 
-            this.source.connect(this.panner);
-            this.panner.connect(this.ctx.destination);
+            if (typeof this.ctx.createStereoPanner === 'function') {
+              this.stereoPanner = this.ctx.createStereoPanner();
+              this.source.connect(this.stereoPanner);
+              this.stereoPanner.connect(this.gainNode);
+            } else {
+              this.source.connect(this.gainNode);
+            }
+
+            this.gainNode.connect(this.ctx.destination);
             this.connected = true;
             this.updateFromCamera();
+            this.preloadShakeBuffer();
           } catch (_) {
             // Fall back safely to raw HTML5 <audio> output
             this.failed = true;
@@ -190,8 +202,38 @@
       }
     },
 
+    preloadShakeBuffer() {
+      if (!this.ctx || this.shakeBuffer || this.shakeLoading) return;
+      this.shakeLoading = true;
+      fetch(ASSETS.shakeSfx)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
+        .then((buf) => this.ctx.decodeAudioData(buf))
+        .then((decoded) => {
+          this.shakeBuffer = decoded;
+        })
+        .catch(() => {
+          this.shakeLoading = false;
+        });
+    },
+
+    playShakeBuffer() {
+      if (!this.ctx || !this.shakeBuffer || this.ctx.state !== 'running') return false;
+      try {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.shakeBuffer;
+        const g = this.ctx.createGain();
+        g.gain.value = 0.92;
+        src.connect(g);
+        g.connect(this.ctx.destination);
+        src.start(0);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    },
+
     updateFromCamera() {
-      if (!this.connected || !this.panner || !this.ctx || !viewer) return;
+      if (!this.connected || !this.ctx || !viewer) return;
       if (typeof viewer.getCameraOrbit !== 'function') return;
 
       try {
@@ -199,22 +241,19 @@
         if (!orbit) return;
 
         const theta = Number.isFinite(orbit.theta) ? orbit.theta : 0;
-        const phi = Number.isFinite(orbit.phi) ? orbit.phi : Math.PI / 2;
-        const rawRadius = Number.isFinite(orbit.radius) ? orbit.radius : 0.42;
+        const rawRadius = Number.isFinite(orbit.radius) ? orbit.radius : 0.44;
 
-        // Map viewer orbit radius into a pleasant 3D spatial soundstage distance
-        const r = Math.max(0.6, Math.min(2.2, rawRadius * 2.5));
-        const x = Math.sin(theta) * r;
-        const height = Math.cos(phi) * 0.65;
-        const z = Math.cos(theta) * r;
+        // Subtle, natural stereo perspective shift as user orbits around the snow globe
+        const pan = Math.max(-0.35, Math.min(0.35, -Math.sin(theta) * 0.28));
+        // Gentle proximity gain: closer zoom feels slightly more intimate
+        const distGain = Math.max(0.78, Math.min(1.06, 0.98 - (rawRadius - 0.44) * 0.35));
 
         const now = this.ctx.currentTime;
-        if (this.panner.positionX && typeof this.panner.positionX.setTargetAtTime === 'function') {
-          this.panner.positionX.setTargetAtTime(x, now, 0.04);
-          this.panner.positionY.setTargetAtTime(height, now, 0.04);
-          this.panner.positionZ.setTargetAtTime(z, now, 0.04);
-        } else if (typeof this.panner.setPosition === 'function') {
-          this.panner.setPosition(x, height, z);
+        if (this.stereoPanner && this.stereoPanner.pan) {
+          this.stereoPanner.pan.setTargetAtTime(pan, now, 0.06);
+        }
+        if (this.gainNode && this.gainNode.gain) {
+          this.gainNode.gain.setTargetAtTime(distGain, now, 0.08);
         }
       } catch (_) {
         // Ignore transient orbit read errors
@@ -297,10 +336,13 @@
   }
 
   function playShakeSfxSync() {
+    // Prefer zero-click decoded Web Audio buffer when AudioContext is active
+    if (spatialAudio.playShakeBuffer()) return;
     if (!shakeAudio) return;
     try {
+      shakeAudio.pause();
       shakeAudio.currentTime = 0;
-      shakeAudio.volume = 0.95;
+      shakeAudio.volume = 0.92;
       const p = shakeAudio.play();
       if (p && typeof p.catch === 'function') {
         p.catch(() => {});
@@ -448,10 +490,13 @@
     }
   }
 
+  let unwrapZoomTimer = null;
+
   function startUnwrapAnimation() {
     if (!viewer) return;
     resolveAnimationNames();
 
+    clearTimeout(unwrapZoomTimer);
     animState.phase = 'unwrapping';
     setShakeEnabled(false);
     hideUnwrapOverlay();
@@ -460,13 +505,23 @@
     if (animState.unwrapName) {
       playClipOnce(animState.unwrapName);
     }
+
+    // Begin a slow, cinematic glide into the full snow globe + "MÜNCHEN" nameplate
+    // right as the lid lifts and the walls start folding open (~1.6s into the 4.5s unwrap)
+    const tokenAtStart = animState.playToken;
+    unwrapZoomTimer = setTimeout(() => {
+      if (animState.phase === 'unwrapping' && animState.playToken === tokenAtStart) {
+        applyCameraPreset('revealed', false);
+      }
+    }, 1600);
   }
 
   function startSnowfallOnce() {
     if (!viewer) return;
     resolveAnimationNames();
 
-    // Gently frame/zoom closer so the revealed Munich Snow Globe fills ~72% of the stage
+    clearTimeout(unwrapZoomTimer);
+    // Ensure camera settles cleanly on the full snow globe + walnut base + "MÜNCHEN" nameplate
     applyCameraPreset('revealed', false);
 
     if (!animState.snowfallName) {

@@ -110,40 +110,40 @@ def create_all_materials() -> dict:
     # --- Snow Globe Base & Hardware ---
     mats["walnut"] = _make_pbr_material(
         "Mat_WalnutBase",
-        base_color=(0.10, 0.048, 0.022, 1.0),
+        base_color=(0.11, 0.052, 0.024, 1.0),
         metallic=0.0,
-        roughness=0.26,
-        coat_weight=0.50,
+        roughness=0.28,
+        coat_weight=0.55,
         coat_roughness=0.10,
         albedo_path=tex["walnut"]["albedo"],
         roughness_path=tex["walnut"]["roughness"],
         normal_path=tex["walnut"]["normal"],
-        normal_strength=0.45,
-        uv_scale=2.0,
+        normal_strength=0.75,
+        uv_scale=2.2,
     )
 
     mats["brass"] = _make_pbr_material(
         "Mat_BrushedBrass",
-        base_color=(0.84, 0.66, 0.28, 1.0),
+        base_color=(0.86, 0.68, 0.30, 1.0),
         metallic=0.94,
-        roughness=0.24,
-        coat_weight=0.18,
-        coat_roughness=0.12,
+        roughness=0.22,
+        coat_weight=0.22,
+        coat_roughness=0.10,
     )
 
     mats["brass_dark"] = _make_pbr_material(
         "Mat_BrassPlaqueRecess",
-        base_color=(0.045, 0.030, 0.014, 1.0),
-        metallic=0.68,
-        roughness=0.46,
+        base_color=(0.022, 0.014, 0.008, 1.0),
+        metallic=0.25,
+        roughness=0.64,
     )
 
     mats["gold_bright"] = _make_pbr_material(
         "Mat_GoldStatue",
-        base_color=(0.96, 0.78, 0.26, 1.0),
+        base_color=(0.98, 0.80, 0.28, 1.0),
         metallic=0.98,
-        roughness=0.16,
-        coat_weight=0.25,
+        roughness=0.14,
+        coat_weight=0.28,
     )
 
     # --- Photoreal Optical Glass Dome (exact AR-calibrated optical glass spec) ---

@@ -327,21 +327,21 @@ def build_walnut_base(mats: dict, col: bpy.types.Collection):
             )
     _create_mesh_obj("SnowGlobe_PlaqueRivets", bm_rivets, mats["brass"], col, smooth=True)
 
-    # 3D embossed text "MÜNCHEN" converted to clean mesh
+    # 3D embossed text "MÜNCHEN" converted to clean mesh (crisp raised bevel for high contrast)
     font_curve = bpy.data.curves.new(type="FONT", name="SnowGlobe_PlaqueTextCurve")
     font_curve.body = "MÜNCHEN"
     font_curve.align_x = "CENTER"
     font_curve.align_y = "CENTER"
-    font_curve.size = 0.0082
+    font_curve.size = 0.0086
     font_curve.space_character = 1.12
-    font_curve.extrude = 0.0007
-    font_curve.bevel_depth = 0.00018
+    font_curve.extrude = 0.00095
+    font_curve.bevel_depth = 0.00022
     font_curve.bevel_resolution = 1
 
     text_obj = bpy.data.objects.new("SnowGlobe_PlaqueText", font_curve)
     col.objects.link(text_obj)
     text_obj.rotation_euler = (math.pi * 0.5, 0.0, 0.0)
-    text_obj.location = (0.0, plaque_y - 0.0022, plaque_z)
+    text_obj.location = (0.0, plaque_y - 0.0023, plaque_z)
 
     # Convert font curve to mesh cleanly
     bpy.context.view_layer.objects.active = text_obj

@@ -6,11 +6,24 @@
   <meta name="theme-color" content="#071712" />
   <meta name="description" content="Frohe Weihnachten aus München — unwrap a 3D Bavarian Christmas Snow Globe in Augmented Reality on iPhone, iPad, Apple Vision Pro, and Android." />
 
-  <!-- Open Graph / Social Sharing -->
+  <!-- Modern Browser Favicons & App Icons -->
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
+
+  <!-- Open Graph / Twitter Social Sharing -->
   <meta property="og:title" content="Munich Christmas Snow Globe · Frohe Weihnachten" />
   <meta property="og:description" content="Tap to unwrap a festive Munich Christkindlmarkt snow globe in your room with spatial Christmas music — from Family Rogers." />
   <meta property="og:type" content="website" />
-  <meta property="og:image" content="assets/poster.webp" />
+  <meta property="og:image" content="assets/og-thumbnail.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Wrapped pine-green and gold Munich Christmas Snow Globe present" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Munich Christmas Snow Globe · Frohe Weihnachten" />
+  <meta name="twitter:description" content="Tap to unwrap a festive Munich Christkindlmarkt snow globe in AR with spatial Christmas music." />
+  <meta name="twitter:image" content="assets/og-thumbnail.jpg" />
 
   <title>Munich Christmas Snow Globe · Münchner Christkindlmarkt 2026</title>
 
@@ -86,15 +99,16 @@
             ar-placement="floor"
             camera-controls
             touch-action="pan-y"
-            camera-target="0m 0.11m 0m"
-            camera-orbit="18deg 74deg 0.42m"
-            min-camera-orbit="auto 20deg 0.24m"
-            max-camera-orbit="auto 95deg 0.72m"
-            field-of-view="30deg"
-            shadow-intensity="1.15"
+            camera-target="0m 0.125m 0m"
+            camera-orbit="27deg 76deg 0.63m"
+            min-camera-orbit="auto 18deg 0.28m"
+            max-camera-orbit="auto 94deg 0.85m"
+            field-of-view="36deg"
+            interpolation-decay="240"
+            shadow-intensity="1.2"
             shadow-softness="0.85"
-            exposure="1.08"
-            environment-image="neutral"
+            exposure="1.05"
+            environment-image="assets/christkindlmarkt-bokeh.hdr"
             tone-mapping="aces"
             interaction-prompt="none"
             reveal="auto"

@@ -280,20 +280,20 @@ def binaural_spatialize(
     freqs = np.fft.rfftfreq(n, d=1.0 / SAMPLE_RATE)
     spec = np.fft.rfft(mono)
 
-    air_fc = max(5500.0, 19000.0 / (1.0 + 0.35 * max(0.0, dist - 1.0)))
+    air_fc = max(12000.0, 21000.0 / (1.0 + 0.14 * max(0.0, dist - 1.0)))
     air_lpf = 1.0 / np.sqrt(1.0 + (freqs / air_fc) ** 2)
 
     elev_norm = max(-1.0, min(1.0, elevation_deg / 45.0))
-    elev_boost = 1.0 + 0.20 * max(0.0, elev_norm) * np.exp(-0.5 * ((freqs - 7800.0) / 2200.0) ** 2)
-    elev_notch = 1.0 - 0.14 * max(0.0, elev_norm) * np.exp(-0.5 * ((freqs - 4600.0) / 700.0) ** 2)
+    elev_boost = 1.0 + 0.18 * max(0.0, elev_norm) * np.exp(-0.5 * ((freqs - 7800.0) / 2400.0) ** 2)
+    elev_notch = 1.0 - 0.10 * max(0.0, elev_norm) * np.exp(-0.5 * ((freqs - 4600.0) / 700.0) ** 2)
 
     rear_amt = max(0.0, -front_back)
-    rear_lpf = 1.0 / np.sqrt(1.0 + (freqs / (13000.0 - 6500.0 * rear_amt)) ** 2)
-    rear_notch = 1.0 - 0.24 * rear_amt * np.exp(-0.5 * ((freqs - 7200.0) / 1400.0) ** 2)
+    rear_lpf = 1.0 / np.sqrt(1.0 + (freqs / (16500.0 - 5000.0 * rear_amt)) ** 2)
+    rear_notch = 1.0 - 0.16 * rear_amt * np.exp(-0.5 * ((freqs - 7200.0) / 1400.0) ** 2)
 
     common_curve = air_lpf * elev_boost * elev_notch * rear_lpf * rear_notch * dist_gain
 
-    shadow_fc = 18500.0 * ((2100.0 / 18500.0) ** (abs_lat ** 0.85))
+    shadow_fc = 19500.0 * ((5200.0 / 19500.0) ** (abs_lat ** 0.85))
     far_shadow = 1.0 / np.sqrt(1.0 + (freqs / shadow_fc) ** 2)
     near_lift = 1.0 + 0.16 * abs_lat * np.exp(-0.5 * ((freqs - 2800.0) / 1400.0) ** 2)
 
@@ -578,20 +578,22 @@ def apply_circular_reverb_mono(dry: np.ndarray, wet_mix: float = 0.24) -> np.nda
 
 def apply_orchestral_master_eq_stereo(stereo: np.ndarray) -> np.ndarray:
     """
-    Studio orchestral mastering EQ:
+    Open, hi-fi studio orchestral mastering EQ (eliminates boxy AM-radio midrange):
       - Clean 28 Hz sub-sonic HPF
-      - Warm cello/horn body (+0.9 dB @ 165 Hz)
-      - Transparent low-mid clarity dip (-0.8 dB @ 360 Hz)
-      - Silky concert-hall air sheen (+1.4 dB shelf above 7.5 kHz)
-      - Smooth ultrasonic rolloff at 17.5 kHz
+      - Rich contrabass & cello foundation (+1.5 dB @ 85 Hz)
+      - Transparent boxy-midrange scoop (-2.2 dB @ 420 Hz)
+      - Open orchestral string/woodwind presence (+2.4 dB @ 3.2 kHz)
+      - Silky concert-hall air sheen (+4.2 dB shelf above 6.8 kHz)
+      - Smooth ultrasonic rolloff at 19.0 kHz
     """
     freqs = np.fft.rfftfreq(N_SAMPLES, d=1.0 / SAMPLE_RATE)
     hpf = (freqs ** 2) / (freqs ** 2 + 28.0 ** 2)
-    lpf = 1.0 / np.sqrt(1.0 + (freqs / 17500.0) ** 4)
-    warmth = 1.0 + 0.11 * np.exp(-0.5 * ((freqs - 165.0) / 95.0) ** 2)
-    clarity = 1.0 - 0.09 * np.exp(-0.5 * ((freqs - 360.0) / 140.0) ** 2)
-    air = 1.0 + 0.17 / (1.0 + (7500.0 / np.maximum(freqs, 1.0)) ** 2)
-    curve = hpf * lpf * warmth * clarity * air
+    lpf = 1.0 / np.sqrt(1.0 + (freqs / 19000.0) ** 4)
+    sub_warmth = 1.0 + 0.19 * np.exp(-0.5 * ((freqs - 85.0) / 55.0) ** 2)
+    boxy_dip = 1.0 - 0.22 * np.exp(-0.5 * ((freqs - 420.0) / 170.0) ** 2)
+    presence = 1.0 + 0.32 * np.exp(-0.5 * ((freqs - 3200.0) / 1450.0) ** 2)
+    air = 1.0 + 0.62 / (1.0 + (6800.0 / np.maximum(freqs, 1.0)) ** 2)
+    curve = hpf * lpf * sub_warmth * boxy_dip * presence * air
 
     out = np.empty_like(stereo)
     out[0] = np.fft.irfft(np.fft.rfft(stereo[0]) * curve, n=N_SAMPLES)
@@ -601,12 +603,13 @@ def apply_orchestral_master_eq_stereo(stereo: np.ndarray) -> np.ndarray:
 
 def apply_orchestral_master_eq_mono(mono: np.ndarray) -> np.ndarray:
     freqs = np.fft.rfftfreq(N_SAMPLES, d=1.0 / SAMPLE_RATE)
-    hpf = (freqs ** 2) / (freqs ** 2 + 32.0 ** 2)
-    lpf = 1.0 / np.sqrt(1.0 + (freqs / 16500.0) ** 4)
-    warmth = 1.0 + 0.09 * np.exp(-0.5 * ((freqs - 175.0) / 100.0) ** 2)
-    clarity = 1.0 - 0.08 * np.exp(-0.5 * ((freqs - 360.0) / 140.0) ** 2)
-    air = 1.0 + 0.14 / (1.0 + (7500.0 / np.maximum(freqs, 1.0)) ** 2)
-    return np.fft.irfft(np.fft.rfft(mono) * (hpf * lpf * warmth * clarity * air), n=N_SAMPLES)
+    hpf = (freqs ** 2) / (freqs ** 2 + 30.0 ** 2)
+    lpf = 1.0 / np.sqrt(1.0 + (freqs / 18500.0) ** 4)
+    sub_warmth = 1.0 + 0.16 * np.exp(-0.5 * ((freqs - 90.0) / 55.0) ** 2)
+    boxy_dip = 1.0 - 0.20 * np.exp(-0.5 * ((freqs - 420.0) / 170.0) ** 2)
+    presence = 1.0 + 0.28 * np.exp(-0.5 * ((freqs - 3200.0) / 1450.0) ** 2)
+    air = 1.0 + 0.52 / (1.0 + (6800.0 / np.maximum(freqs, 1.0)) ** 2)
+    return np.fft.irfft(np.fft.rfft(mono) * (hpf * lpf * sub_warmth * boxy_dip * presence * air), n=N_SAMPLES)
 
 
 def normalize_peak_dbfs(sig: np.ndarray, peak_dbfs: float = -1.0, soft_sat: float = 1.12) -> np.ndarray:
@@ -1261,10 +1264,11 @@ def encode_mono_m4a(mono: np.ndarray, mono_m4a_path: Path, bitrate_kbps: int = 1
     )
 
 
-def render_shake_sfx(repo_root: Path, dur_sec: float = 1.45) -> np.ndarray:
+def render_shake_sfx(repo_root: Path, dur_sec: float = 2.15) -> np.ndarray:
     """
-    Studio-grade snow-globe shake SFX combining real Logic Concert Harp glissando +
-    Orchestral Glockenspiel sparkle + wide stereo snow-swish & silver sleigh bells.
+    Glitch-free, silky studio snow-globe shake SFX combining real Logic Concert Harp
+    glissando + warm crystalline Celesta shimmer + smooth stereo snow-swish & gentle
+    silver sleigh bells with natural fade-out and soft-knee limiting (zero mallet spikes).
     """
     renderer_bin = ensure_swift_renderer(repo_root)
     rng = np.random.default_rng(20271225)
@@ -1282,62 +1286,68 @@ def render_shake_sfx(repo_root: Path, dur_sec: float = 1.45) -> np.ndarray:
             mix[0, s:end] += sig_l[:length]
             mix[1, s:end] += sig_r[:length]
 
-    # 1. Real Logic Concert Harp upward F-major magic glissando
+    # 1. Real Logic Concert Harp upward F-major magic glissando (silky velocities, full decay)
     gliss = ["F4", "A4", "C5", "D5", "F5", "A5", "C6", "D6", "F6"]
-    harp_ev = [(0.10 + i * 0.042, 0.9, note, 78 + i * 4) for i, note in enumerate(gliss)]
+    harp_ev = [(0.08 + i * 0.048, 1.25, note, 66 + i * 3) for i, note in enumerate(gliss)]
     harp_sfx = render_exs_stem(renderer_bin, "sfx_harp", "harp", harp_ev, [(0.0, 64, 127)], duration=dur_sec)
     mix += harp_sfx[:, :n] * 0.72
 
-    # 2. Real Logic Glockenspiel crystalline shimmer
-    glock_ev = [(0.18, 0.7, "F6", 78), (0.30, 0.7, "A6", 84), (0.42, 0.8, "C7", 88), (0.56, 0.8, "F7", 80)]
-    glock_sfx = render_exs_stem(renderer_bin, "sfx_glock", "glockenspiel", glock_ev, None, duration=dur_sec)
-    mix += glock_sfx[:, :n] * 0.55
+    # 2. Crystalline Celesta sparkle (replaces harsh high-octave Glockenspiel mallet spikes)
+    cel_ev = [(0.16, 1.0, "F5", 72), (0.28, 1.0, "A5", 76), (0.40, 1.1, "C6", 80), (0.54, 1.2, "F6", 74)]
+    cel_sfx = render_exs_stem(renderer_bin, "sfx_celesta", "celesta", cel_ev, None, duration=dur_sec)
+    mix += cel_sfx[:, :n] * 0.62
 
-    # 3. Wide stereo liquid-in-glass snow-globe swish
+    # 3. Wide stereo liquid-in-glass snow-globe swish (silky band-pass, zero clicks)
     freqs = np.fft.rfftfreq(n, d=1.0 / SAMPLE_RATE)
     white_l = rng.standard_normal(n)
     white_r = rng.standard_normal(n)
-    bp = ((freqs / 420.0) ** 2 / (1.0 + (freqs / 420.0) ** 2)) / (1.0 + (freqs / 1900.0) ** 2)
+    bp = ((freqs / 380.0) ** 2 / (1.0 + (freqs / 380.0) ** 2)) / (1.0 + (freqs / 2400.0) ** 2)
     swirl_l = np.fft.irfft(np.fft.rfft(white_l) * bp, n=n)
     swirl_r = np.fft.irfft(np.fft.rfft(white_r) * bp, n=n)
     swirl_l /= max(float(np.max(np.abs(swirl_l))), 1e-9)
     swirl_r /= max(float(np.max(np.abs(swirl_r))), 1e-9)
 
     env_swish = (
-        0.55 * np.exp(-0.5 * ((t - 0.09) / 0.055) ** 2)
-        + 0.72 * np.exp(-0.5 * ((t - 0.27) / 0.075) ** 2)
-        + 0.34 * np.exp(-0.5 * ((t - 0.52) / 0.18) ** 2)
+        0.52 * np.exp(-0.5 * ((t - 0.11) / 0.065) ** 2)
+        + 0.70 * np.exp(-0.5 * ((t - 0.30) / 0.085) ** 2)
+        + 0.36 * np.exp(-0.5 * ((t - 0.58) / 0.22) ** 2)
     )
-    pan_slosh = 0.75 * np.sin(2.0 * math.pi * 2.8 * t)
-    mix[0] += swirl_l * env_swish * (0.55 - 0.42 * pan_slosh) * 0.20
-    mix[1] += swirl_r * env_swish * (0.55 + 0.42 * pan_slosh) * 0.20
+    pan_slosh = 0.68 * np.sin(2.0 * math.pi * 2.5 * t)
+    mix[0] += swirl_l * env_swish * (0.55 - 0.38 * pan_slosh) * 0.22
+    mix[1] += swirl_r * env_swish * (0.55 + 0.38 * pan_slosh) * 0.22
 
-    # 4. Wide spatial silver sleigh bells
+    # 4. Gentle spatial silver sleigh bells (softened attacks, zero harsh peaks)
     bell_hits = [
-        (0.05, 0.78, -65.0),
-        (0.16, 0.58, +42.0),
-        (0.25, 0.90, +72.0),
-        (0.38, 0.62, -54.0),
+        (0.06, 0.62, -55.0),
+        (0.18, 0.48, +38.0),
+        (0.29, 0.72, +62.0),
+        (0.44, 0.50, -45.0),
     ]
     for onset, vel, az in bell_hits:
-        bell = synth_sleigh_bell(vel=vel * 1.25, rng=rng)
-        bl, br = binaural_spatialize(bell, azimuth_deg=az, elevation_deg=32.0, distance_m=1.15, early_reflections=0.12)
+        bell = synth_sleigh_bell(vel=vel, rng=rng)
+        bl, br = binaural_spatialize(bell, azimuth_deg=az, elevation_deg=28.0, distance_m=1.25, early_reflections=0.10)
         add_slice(onset, bl, br)
 
-    # Smooth fade-in and fade-out
-    fade_in = int(0.005 * SAMPLE_RATE)
-    fade_out = int(0.220 * SAMPLE_RATE)
-    mix[:, :fade_in] *= np.linspace(0.0, 1.0, fade_in)
+    # Gentle DC removal + smooth ultrasonic polish (eliminates any micro-clicks)
+    spec_l = np.fft.rfft(mix[0])
+    spec_r = np.fft.rfft(mix[1])
+    polish = ((freqs ** 2) / (freqs ** 2 + 35.0 ** 2)) / np.sqrt(1.0 + (freqs / 16000.0) ** 4)
+    mix[0] = np.fft.irfft(spec_l * polish, n=n)
+    mix[1] = np.fft.irfft(spec_r * polish, n=n)
+
+    # Smooth fade-in (18 ms) and natural cosine fade-out (480 ms)
+    fade_in = int(0.018 * SAMPLE_RATE)
+    fade_out = int(0.480 * SAMPLE_RATE)
+    mix[:, :fade_in] *= 0.5 - 0.5 * np.cos(math.pi * np.linspace(0.0, 1.0, fade_in))
     mix[:, -fade_out:] *= 0.5 + 0.5 * np.cos(math.pi * np.linspace(0.0, 1.0, fade_out))
 
-    peak = float(np.max(np.abs(mix)))
-    if peak > 0.0:
-        mix *= 0.891 / peak
+    # Soft-knee limiting & normalization to -1.5 dBFS
+    mix = normalize_peak_dbfs(mix, peak_dbfs=-1.5, soft_sat=1.08)
     return mix
 
 
 def generate_shake_sfx_mp3(repo_root: Path, mp3_path: Path) -> None:
-    sfx = render_shake_sfx(repo_root, dur_sec=1.45)
+    sfx = render_shake_sfx(repo_root, dur_sec=2.15)
     mp3_path.parent.mkdir(parents=True, exist_ok=True)
     ffmpeg = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
 
@@ -1356,7 +1366,7 @@ def generate_shake_sfx_mp3(repo_root: Path, mp3_path: Path) -> None:
         )
 
     peak_db = 20.0 * math.log10(max(float(np.max(np.abs(sfx))), 1e-9))
-    print(f"Wrote {mp3_path} ({mp3_path.stat().st_size / 1e3:.1f} KB, 1.45s stereo 256kbps, peak={peak_db:.2f} dBFS)")
+    print(f"Wrote {mp3_path} ({mp3_path.stat().st_size / 1e3:.1f} KB, 2.15s stereo 256kbps, peak={peak_db:.2f} dBFS)")
 
 
 def main() -> None:

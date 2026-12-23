@@ -28,7 +28,7 @@ BAKE_TARGETS = [
     ("Altstadt_TerracottaRoofs", 512),
     ("Christkindlmarkt_Timber", 512),
     ("Christkindlmarkt_SnowRoofs", 512),
-    ("SnowGlobe_WalnutBase", 512),
+    ("SnowGlobe_WalnutBase", 1024),
 ]
 
 
@@ -150,10 +150,26 @@ def bake_diorama_lighting(handles: dict):
         bg.inputs["Strength"].default_value = 0.45
     scene.world = bake_world
 
-    # Create temporary collection for bake lights
+    # Create temporary collection for bake lights + matte contact-AO ground plane
     bake_col = bpy.data.collections.new("_BakeLightsTmp")
     scene.collection.children.link(bake_col)
     bake_lights = _create_bake_lights(bake_col)
+
+    # Subtle matte floor at z=0 during baking so the bottom rim of the walnut base gets authentic contact AO
+    bpy.ops.mesh.primitive_plane_add(size=0.60, location=(0.0, 0.0, -0.0002))
+    floor_obj = bpy.context.active_object
+    floor_obj.name = "_BakeContactFloorTmp"
+    for c in list(floor_obj.users_collection):
+        c.objects.unlink(floor_obj)
+    bake_col.objects.link(floor_obj)
+    floor_mat = bpy.data.materials.new("_BakeContactFloorMat")
+    floor_mat.use_nodes = True
+    f_bsdf = floor_mat.node_tree.nodes.get("Principled BSDF")
+    if f_bsdf:
+        f_bsdf.inputs["Base Color"].default_value = (0.04, 0.04, 0.045, 1.0)
+        f_bsdf.inputs["Roughness"].default_value = 0.95
+    floor_obj.data.materials.append(floor_mat)
+    bake_lights.append(floor_obj)
 
     # Configure fast, clean Cycles CPU baking
     scene.render.engine = "CYCLES"
@@ -214,6 +230,40 @@ def bake_diorama_lighting(handles: dict):
             n.select = False
         tex_bake.select = True
         nt.nodes.active = tex_bake
+
+        # For the walnut base, multiply high-definition Cycles Ambient Occlusion into Base Color
+        # BEFORE baking so the turned moldings, brass ring crevices, bottom contact lip, and
+        # "MÜNCHEN" plaque recess get crisp, sculptural AO definition in AR & WebAR!
+        if obj_name == "SnowGlobe_WalnutBase":
+            bsdf_pre = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+            if bsdf_pre:
+                ao_node = nt.nodes.new("ShaderNodeAmbientOcclusion")
+                ao_node.samples = 16
+                ao_node.only_local = False
+                ao_node.inputs["Distance"].default_value = 0.026
+                ao_node.location = (-360, 320)
+
+                ao_pow = nt.nodes.new("ShaderNodeMath")
+                ao_pow.operation = "POWER"
+                ao_pow.inputs[1].default_value = 1.65  # deepen crevice contrast cleanly
+                ao_pow.location = (-160, 320)
+                nt.links.new(ao_node.outputs["AO"], ao_pow.inputs[0])
+
+                ao_mix = nt.nodes.new("ShaderNodeMix")
+                ao_mix.data_type = "RGBA"
+                ao_mix.blend_type = "MULTIPLY"
+                ao_mix.inputs["Factor"].default_value = 0.88
+                ao_mix.location = (-20, 260)
+
+                bc_in = bsdf_pre.inputs["Base Color"]
+                if bc_in.is_linked:
+                    src_sock = bc_in.links[0].from_socket
+                    nt.links.remove(bc_in.links[0])
+                    nt.links.new(src_sock, ao_mix.inputs["A"])
+                else:
+                    ao_mix.inputs["A"].default_value = tuple(bc_in.default_value)
+                nt.links.new(ao_pow.outputs["Value"], ao_mix.inputs["B"])
+                nt.links.new(ao_mix.outputs["Result"], bc_in)
 
         # Bake DIFFUSE (Direct + Indirect + Color)
         bpy.ops.object.select_all(action="DESELECT")
