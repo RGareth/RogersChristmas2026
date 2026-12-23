@@ -12,4 +12,5 @@ node_modules/
 # Large intermediate renders & raw USDZ (keep final web assets)
 blender/renders/
 audio/*.raw
+audio/.build/
 web/assets/munich-snowglobe-raw.usdz
