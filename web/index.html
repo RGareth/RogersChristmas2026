@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#060b18" />
+  <meta name="description" content="Unwrap a photorealistic 3D Munich Christmas Snow Globe in Augmented Reality on iPhone, iPad, Apple Vision Pro, and Android." />
+
+  <!-- Open Graph / Social Sharing -->
+  <meta property="og:title" content="Munich Christmas Snow Globe — AR Experience" />
+  <meta property="og:description" content="Tap to place and unwrap a festive Bavarian Christmas snow globe in your room with spatial Christmas music." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="assets/poster.webp" />
+
+  <title>Munich Christmas Snow Globe · WebAR</title>
+
+  <link rel="preconnect" href="https://ajax.googleapis.com" crossorigin />
+  <link rel="stylesheet" href="styles.css" />
+
+  <!-- Google <model-viewer> v4 -->
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+</head>
+<body>
+  <!-- Subtle falling snow backdrop -->
+  <canvas id="snow-canvas" aria-hidden="true"></canvas>
+
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <p class="eyebrow">✦ Münchner Christkindlmarkt</p>
+        <h1 class="title">Munich Christmas Snow Globe</h1>
+        <p class="subtitle">Drag to explore · Pinch to zoom · Place the wrapped present in your room in AR</p>
+      </div>
+      <div class="platform-pill" id="platform-pill" aria-live="polite">
+        <span class="platform-dot" aria-hidden="true"></span>
+        <span id="platform-label">AR Ready · iOS, Vision Pro &amp; Android</span>
+      </div>
+    </header>
+
+    <main class="stage">
+      <div class="status-toast" id="status-toast" role="status" aria-live="polite"></div>
+
+      <model-viewer
+        id="globe-viewer"
+        src="assets/munich-snowglobe.glb"
+        ios-src="assets/munich-snowglobe.usdz"
+        poster="assets/poster.webp"
+        alt="Interactive 3D Munich Christmas Snow Globe emerging from a festive wrapped present, featuring miniature Frauenkirche, Marienplatz, Christmas tree, and falling snow"
+        ar
+        ar-modes="quick-look scene-viewer webxr"
+        ar-scale="auto"
+        ar-placement="floor"
+        autoplay
+        camera-controls
+        touch-action="pan-y"
+        shadow-intensity="1.15"
+        shadow-softness="0.85"
+        exposure="1.05"
+        environment-image="neutral"
+        tone-mapping="aces"
+        camera-orbit="0deg 72deg 112%"
+        min-camera-orbit="auto 22deg auto"
+        max-camera-orbit="auto 94deg auto"
+        interaction-prompt="auto"
+        reveal="auto"
+      >
+        <!-- Hide default AR button so our unified CTA controls AR on every platform -->
+        <button slot="ar-button" class="hidden-ar-slot" tabindex="-1" aria-hidden="true"></button>
+
+        <!-- Sleek gold loading progress indicator -->
+        <div slot="progress-bar" class="progress-wrap" id="progress-wrap">
+          <span class="progress-label" id="progress-label">Preparing your Christmas present…</span>
+          <div class="progress-track">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+        </div>
+      </model-viewer>
+
+      <!-- Direct Apple AR Quick Look anchor (iOS, iPadOS & Apple Vision Pro fallback) -->
+      <a id="quicklook-anchor" rel="ar" href="assets/munich-snowglobe.usdz" aria-hidden="true" tabindex="-1">
+        <img src="assets/poster.webp" alt="" />
+      </a>
+    </main>
+
+    <footer class="controls-dock">
+      <div class="controls-bar" role="toolbar" aria-label="Snow globe controls">
+        <button type="button" class="btn btn-primary" id="btn-ar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
+            <path d="M12 12l8-4.5" />
+            <path d="M12 12v9" />
+            <path d="M12 12L4 7.5" />
+          </svg>
+          <span id="btn-ar-label">Place Present in AR</span>
+        </button>
+
+        <button type="button" class="btn" id="btn-replay" title="Replay gift unwrap animation">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+          <span>Replay Unwrap</span>
+        </button>
+
+        <button type="button" class="btn" id="btn-music" aria-pressed="false" title="Toggle spatial Christmas music">
+          <span class="eq-bars" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </span>
+          <span id="btn-music-label">Music Off</span>
+        </button>
+
+        <button type="button" class="btn" id="btn-share" title="Open QR code and share link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1" />
+            <rect x="14" y="3" width="7" height="7" rx="1" />
+            <rect x="3" y="14" width="7" height="7" rx="1" />
+            <path d="M14 14h3v3h-3z" />
+            <path d="M20 14v7h-7" />
+          </svg>
+          <span>Share / QR</span>
+        </button>
+      </div>
+
+      <p class="compat-note" id="compat-note">
+        Works on iPhone, iPad, Apple Vision Pro &amp; Android — no app install required
+      </p>
+    </footer>
+  </div>
+
+  <!-- Share & QR Code Modal -->
+  <dialog class="qr-dialog" id="qr-dialog" aria-labelledby="qr-dialog-title">
+    <div class="dialog-inner">
+      <div class="dialog-header">
+        <h2 class="dialog-title" id="qr-dialog-title">Open in AR on Your Device</h2>
+        <button type="button" class="dialog-close" id="btn-close-qr" aria-label="Close modal">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <p class="dialog-desc" id="qr-dialog-desc">
+        Scan this QR code with your iPhone, iPad, Apple Vision Pro, or Android camera to place the Christmas present in your room.
+      </p>
+
+      <div class="qr-frame" id="qr-container" aria-label="Scannable QR code"></div>
+
+      <div class="qr-url" id="qr-url-display" title="Page URL"></div>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="btn-copy-link">Copy Link</button>
+        <button type="button" class="btn btn-primary" id="btn-native-share" hidden>Share</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="qr.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>

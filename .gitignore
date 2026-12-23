@@ -1,0 +1,15 @@
+# macOS
+.DS_Store
+
+# Blender backups
+*.blend1
+*.blend2
+
+# Node / Build caches
+node_modules/
+.cache/
+
+# Large intermediate renders & raw USDZ (keep final web assets)
+blender/renders/
+audio/*.raw
+web/assets/munich-snowglobe-raw.usdz

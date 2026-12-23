@@ -1,0 +1,575 @@
+/* ==========================================================================
+   Munich Christmas Snow Globe — Bavarian Winter Night WebAR Theme
+   ========================================================================== */
+
+:root {
+  --bg-deep: #060b18;
+  --bg-mid: #0e1932;
+  --bg-glow: #1b2c4e;
+  --gold-100: #fff2cc;
+  --gold-300: #f3cf7a;
+  --gold-500: #d9a441;
+  --gold-700: #9f6f1f;
+  --crimson: #a82438;
+  --frost-white: #f5f7fc;
+  --slate-muted: #aebbd1;
+  --glass-bg: rgba(11, 20, 40, 0.68);
+  --glass-bg-strong: rgba(10, 18, 36, 0.86);
+  --glass-border: rgba(243, 207, 122, 0.24);
+  --glass-border-hover: rgba(243, 207, 122, 0.52);
+  --shadow-soft: 0 18px 48px rgba(0, 0, 0, 0.48);
+  --radius-pill: 999px;
+  --radius-card: 24px;
+  --font-display: 'Playfair Display', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle at 50% 38%, var(--bg-glow) 0%, var(--bg-mid) 46%, var(--bg-deep) 100%);
+  color: var(--frost-white);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Subtle warm alpine starlight backdrop */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(650px circle at 50% 48%, rgba(217, 164, 65, 0.14), transparent 65%),
+    radial-gradient(480px circle at 20% 15%, rgba(168, 36, 56, 0.12), transparent 60%),
+    radial-gradient(520px circle at 82% 80%, rgba(72, 118, 198, 0.14), transparent 65%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+#snow-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Main full-viewport shell */
+.app-shell {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  width: 100%;
+  height: 100dvh;
+  padding:
+    max(14px, env(safe-area-inset-top))
+    max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+  gap: 10px;
+}
+
+/* Header */
+.top-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 1120px;
+  width: 100%;
+  margin: 0 auto;
+  pointer-events: none;
+}
+
+.brand {
+  pointer-events: auto;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold-300);
+  margin: 0 0 4px;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 3.2vw, 2.05rem);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  color: var(--frost-white);
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.45);
+}
+
+.subtitle {
+  margin: 4px 0 0;
+  font-size: clamp(0.8rem, 1.5vw, 0.92rem);
+  color: var(--slate-muted);
+  max-width: 44ch;
+}
+
+.platform-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--gold-100);
+  white-space: nowrap;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+}
+
+.platform-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--gold-300);
+  box-shadow: 0 0 8px rgba(243, 207, 122, 0.85);
+}
+
+/* 3D Viewer Stage */
+.stage {
+  position: relative;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+model-viewer {
+  width: 100%;
+  height: 100%;
+  --poster-color: transparent;
+  --progress-bar-color: var(--gold-300);
+  --progress-bar-height: 3px;
+  outline: none;
+}
+
+/* Hide default AR button — we drive AR via our unified prominent CTA */
+model-viewer::part(default-ar-button) {
+  display: none;
+}
+
+.hidden-ar-slot {
+  display: none;
+}
+
+/* Loading Progress Bar inside model-viewer */
+.progress-wrap {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  width: min(260px, 70%);
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: opacity 0.35s ease, visibility 0.35s ease;
+}
+
+.progress-wrap.hide {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.progress-label {
+  font-size: 0.74rem;
+  color: var(--gold-100);
+  text-align: center;
+  letter-spacing: 0.03em;
+}
+
+.progress-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.progress-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--gold-500), var(--gold-100));
+  transition: width 0.18s ease-out;
+}
+
+/* Status banner for errors or helpful tips */
+.status-toast {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-8px);
+  padding: 8px 16px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: var(--frost-white);
+  font-size: 0.82rem;
+  box-shadow: var(--shadow-soft);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  z-index: 10;
+  text-align: center;
+  max-width: min(92vw, 440px);
+}
+
+.status-toast.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Bottom Controls Dock */
+.controls-dock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.controls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 26px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--shadow-soft);
+}
+
+.btn {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 18px;
+  color: var(--frost-white);
+  background: rgba(255, 255, 255, 0.08);
+  transition: transform 0.16s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  touch-action: manipulation;
+}
+
+.btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: var(--glass-border-hover);
+}
+
+.btn:active {
+  transform: scale(0.97);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--gold-300);
+  outline-offset: 2px;
+}
+
+.btn svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+/* Primary Gold CTA */
+.btn-primary {
+  background: linear-gradient(135deg, #f3d382 0%, #d89f3c 55%, #b87c24 100%);
+  color: #161005;
+  border-color: rgba(255, 242, 204, 0.5);
+  padding: 13px 22px;
+  font-size: 0.94rem;
+  font-weight: 700;
+  box-shadow:
+    0 8px 26px rgba(217, 164, 65, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.btn-primary:hover {
+  background: linear-gradient(135deg, #fae09b 0%, #e1aa47 55%, #c5882b 100%);
+  border-color: rgba(255, 242, 204, 0.85);
+  box-shadow:
+    0 10px 30px rgba(217, 164, 65, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+/* Active toggle state for Music button */
+.btn[aria-pressed='true'] {
+  background: rgba(217, 164, 65, 0.22);
+  border-color: rgba(243, 207, 122, 0.6);
+  color: var(--gold-100);
+}
+
+/* Equalizer bars when music is active */
+.eq-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 13px;
+}
+
+.eq-bars span {
+  display: block;
+  width: 2.5px;
+  height: 5px;
+  border-radius: 2px;
+  background: currentColor;
+  transition: height 0.2s ease;
+}
+
+.btn[aria-pressed='true'] .eq-bars span {
+  animation: eqPulse 0.9s ease-in-out infinite alternate;
+}
+
+.btn[aria-pressed='true'] .eq-bars span:nth-child(2) {
+  animation-delay: 0.22s;
+}
+
+.btn[aria-pressed='true'] .eq-bars span:nth-child(3) {
+  animation-delay: 0.44s;
+}
+
+@keyframes eqPulse {
+  0% { height: 4px; }
+  100% { height: 13px; }
+}
+
+.compat-note {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--slate-muted);
+  text-align: center;
+  letter-spacing: 0.01em;
+}
+
+/* Hidden Apple AR Quick Look anchor for visionOS / Safari fallback */
+#quicklook-anchor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* ==========================================================================
+   Share & QR Code Native <dialog> Modal
+   ========================================================================== */
+
+dialog.qr-dialog {
+  margin: auto;
+  padding: 0;
+  width: min(92vw, 390px);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-card);
+  background: linear-gradient(180deg, rgba(16, 28, 56, 0.96) 0%, rgba(9, 16, 33, 0.98) 100%);
+  color: var(--frost-white);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72);
+  overflow: hidden;
+}
+
+dialog.qr-dialog::backdrop {
+  background: rgba(4, 8, 18, 0.74);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.dialog-inner {
+  padding: 22px 22px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.dialog-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dialog-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  color: var(--gold-100);
+}
+
+.dialog-close {
+  appearance: none;
+  border: 1px solid var(--glass-border);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--frost-white);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.dialog-close:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: var(--glass-border-hover);
+}
+
+.dialog-desc {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: var(--slate-muted);
+}
+
+.qr-frame {
+  width: 220px;
+  height: 220px;
+  padding: 12px;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.35),
+    0 0 0 3px rgba(243, 207, 122, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qr-frame svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.qr-url {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.74rem;
+  color: var(--gold-100);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+.dialog-actions {
+  width: 100%;
+  display: flex;
+  gap: 10px;
+}
+
+.dialog-actions .btn {
+  flex: 1;
+  padding: 11px 14px;
+  font-size: 0.85rem;
+}
+
+/* ==========================================================================
+   Responsive Adjustments
+   ========================================================================== */
+
+@media (max-width: 640px) {
+  .top-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .platform-pill {
+    font-size: 0.72rem;
+    padding: 5px 11px;
+  }
+
+  .controls-bar {
+    width: 100%;
+    padding: 8px;
+    border-radius: 22px;
+    gap: 8px;
+  }
+
+  .btn-primary {
+    width: 100%;
+    order: -1;
+  }
+
+  .controls-bar .btn:not(.btn-primary) {
+    flex: 1;
+    padding: 11px 12px;
+    font-size: 0.82rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #snow-canvas {
+    display: none;
+  }
+
+  .btn[aria-pressed='true'] .eq-bars span {
+    animation: none;
+    height: 10px;
+  }
+}
