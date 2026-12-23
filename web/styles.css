@@ -1,23 +1,25 @@
 /* ==========================================================================
-   Munich Christmas Snow Globe — Bavarian Winter Night WebAR Theme
+   Munich Christmas Snow Globe — Münchner Christkindlmarkt at Twilight Theme
    ========================================================================== */
 
 :root {
-  --bg-deep: #060b18;
-  --bg-mid: #0e1932;
-  --bg-glow: #1b2c4e;
-  --gold-100: #fff2cc;
-  --gold-300: #f3cf7a;
-  --gold-500: #d9a441;
-  --gold-700: #9f6f1f;
-  --crimson: #a82438;
-  --frost-white: #f5f7fc;
-  --slate-muted: #aebbd1;
-  --glass-bg: rgba(11, 20, 40, 0.68);
-  --glass-bg-strong: rgba(10, 18, 36, 0.86);
-  --glass-border: rgba(243, 207, 122, 0.24);
-  --glass-border-hover: rgba(243, 207, 122, 0.52);
-  --shadow-soft: 0 18px 48px rgba(0, 0, 0, 0.48);
+  --bg-timber: #160c09;
+  --bg-wine: #261114;
+  --bg-hearth: #3a1919;
+  --crimson: #7a1826;
+  --crimson-bright: #9c2132;
+  --gold-100: #fff3d1;
+  --gold-300: #e8be66;
+  --gold-500: #c89135;
+  --gold-700: #8d5c18;
+  --amber-glow: #ffbe5c;
+  --cream-white: #fdf6ea;
+  --warm-muted: #d4bfa8;
+  --glass-bg: rgba(29, 14, 12, 0.72);
+  --glass-bg-strong: rgba(24, 11, 10, 0.9);
+  --glass-border: rgba(232, 190, 102, 0.28);
+  --glass-border-hover: rgba(232, 190, 102, 0.6);
+  --shadow-soft: 0 20px 52px rgba(9, 3, 2, 0.58);
   --radius-pill: 999px;
   --radius-card: 24px;
   --font-display: 'Playfair Display', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
@@ -35,27 +37,104 @@ body {
   margin: 0;
   padding: 0;
   width: 100%;
-  height: 100%;
-  background: radial-gradient(circle at 50% 38%, var(--bg-glow) 0%, var(--bg-mid) 46%, var(--bg-deep) 100%);
-  color: var(--frost-white);
+  min-height: 100%;
+  background:
+    radial-gradient(ellipse 85% 65% at 50% 24%, var(--bg-hearth) 0%, var(--bg-wine) 48%, var(--bg-timber) 100%);
+  background-color: var(--bg-timber);
+  color: var(--cream-white);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
-  overflow: hidden;
+  overflow-x: hidden;
   user-select: none;
   -webkit-user-select: none;
 }
 
-/* Subtle warm alpine starlight backdrop */
+/* Warm Christkindlmarkt twilight ambience */
 body::before {
   content: '';
   position: fixed;
   inset: 0;
   background:
-    radial-gradient(650px circle at 50% 48%, rgba(217, 164, 65, 0.14), transparent 65%),
-    radial-gradient(480px circle at 20% 15%, rgba(168, 36, 56, 0.12), transparent 60%),
-    radial-gradient(520px circle at 82% 80%, rgba(72, 118, 198, 0.14), transparent 65%);
+    radial-gradient(640px circle at 50% 42%, rgba(232, 190, 102, 0.14), transparent 64%),
+    radial-gradient(500px circle at 14% 16%, rgba(156, 33, 50, 0.22), transparent 60%),
+    radial-gradient(540px circle at 88% 82%, rgba(122, 24, 38, 0.2), transparent 65%),
+    radial-gradient(360px circle at 78% 18%, rgba(255, 190, 92, 0.1), transparent 58%);
   pointer-events: none;
   z-index: 0;
+}
+
+/* ==========================================================================
+   Twinkling Warm Amber Fairy-Light Garland
+   ========================================================================== */
+
+.fairy-garland {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 44px;
+  pointer-events: none;
+  z-index: 3;
+  overflow: hidden;
+}
+
+.garland-wire {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.garland-bulbs {
+  position: relative;
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-start;
+  width: 100%;
+  padding: 0 2vw;
+}
+
+.bulb {
+  position: relative;
+  width: 7px;
+  height: 10px;
+  margin-top: var(--drop, 14px);
+  border-radius: 50% 50% 55% 55%;
+  background: radial-gradient(circle at 45% 35%, #fff9e3 0%, var(--amber-glow) 55%, #d9822b 100%);
+  box-shadow:
+    0 0 8px 2px rgba(255, 190, 92, 0.8),
+    0 0 20px 6px rgba(232, 154, 58, 0.36);
+  animation: fairyTwinkle 3.2s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -0.45s);
+}
+
+.bulb::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 3px;
+  border-radius: 1px;
+  background: #5b3b24;
+}
+
+@keyframes fairyTwinkle {
+  0%, 100% {
+    opacity: 0.96;
+    transform: scale(1);
+    box-shadow:
+      0 0 9px 2px rgba(255, 196, 102, 0.85),
+      0 0 22px 7px rgba(232, 154, 58, 0.42);
+  }
+  50% {
+    opacity: 0.52;
+    transform: scale(0.88);
+    box-shadow:
+      0 0 5px 1px rgba(255, 190, 92, 0.45),
+      0 0 12px 3px rgba(232, 154, 58, 0.18);
+  }
 }
 
 #snow-canvas {
@@ -67,20 +146,23 @@ body::before {
   z-index: 1;
 }
 
-/* Main full-viewport shell */
+/* ==========================================================================
+   Main App Shell & Layout
+   ========================================================================== */
+
 .app-shell {
   position: relative;
   z-index: 2;
-  display: grid;
-  grid-template-rows: auto 1fr auto;
+  display: flex;
+  flex-direction: column;
   width: 100%;
-  height: 100dvh;
+  min-height: 100dvh;
   padding:
-    max(14px, env(safe-area-inset-top))
+    max(30px, calc(env(safe-area-inset-top) + 18px))
     max(16px, env(safe-area-inset-right))
-    max(16px, env(safe-area-inset-bottom))
+    max(18px, env(safe-area-inset-bottom))
     max(16px, env(safe-area-inset-left));
-  gap: 10px;
+  gap: 14px;
 }
 
 /* Header */
@@ -89,14 +171,9 @@ body::before {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  max-width: 1120px;
+  max-width: 1160px;
   width: 100%;
   margin: 0 auto;
-  pointer-events: none;
-}
-
-.brand {
-  pointer-events: auto;
 }
 
 .eyebrow {
@@ -105,7 +182,7 @@ body::before {
   gap: 6px;
   font-size: 0.72rem;
   font-weight: 600;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.17em;
   text-transform: uppercase;
   color: var(--gold-300);
   margin: 0 0 4px;
@@ -114,23 +191,22 @@ body::before {
 .title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(1.35rem, 3.2vw, 2.05rem);
+  font-size: clamp(1.38rem, 3.1vw, 2.05rem);
   font-weight: 600;
   line-height: 1.12;
   letter-spacing: -0.01em;
-  color: var(--frost-white);
-  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.45);
+  color: var(--cream-white);
+  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.55);
 }
 
 .subtitle {
   margin: 4px 0 0;
-  font-size: clamp(0.8rem, 1.5vw, 0.92rem);
-  color: var(--slate-muted);
-  max-width: 44ch;
+  font-size: clamp(0.8rem, 1.45vw, 0.92rem);
+  color: var(--warm-muted);
+  max-width: 48ch;
 }
 
 .platform-pill {
-  pointer-events: auto;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -144,7 +220,7 @@ body::before {
   font-weight: 500;
   color: var(--gold-100);
   white-space: nowrap;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.34);
 }
 
 .platform-dot {
@@ -152,22 +228,72 @@ body::before {
   height: 7px;
   border-radius: 50%;
   background: var(--gold-300);
-  box-shadow: 0 0 8px rgba(243, 207, 122, 0.85);
+  box-shadow: 0 0 8px rgba(232, 190, 102, 0.9);
 }
 
-/* 3D Viewer Stage */
+/* Main two-zone content: 3D Stage + Holiday Greeting Card */
+.main-layout {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(270px, 0.85fr);
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  max-width: 1160px;
+  margin: 0 auto;
+  min-height: 0;
+}
+
+/* ==========================================================================
+   3D Viewer Stage + Warm Bokeh + Shake Animation
+   ========================================================================== */
+
 .stage {
   position: relative;
   width: 100%;
-  max-width: 1120px;
-  margin: 0 auto;
-  min-height: 0;
+  height: clamp(340px, 56dvh, 580px);
   display: flex;
   align-items: center;
   justify-content: center;
+  border-radius: var(--radius-card);
+  background: radial-gradient(circle at 50% 56%, rgba(122, 24, 38, 0.16) 0%, rgba(22, 12, 9, 0.34) 72%);
+  border: 1px solid rgba(232, 190, 102, 0.16);
+  box-shadow: inset 0 0 42px rgba(232, 190, 102, 0.06);
+  overflow: hidden;
+  transform-origin: center 65%;
+}
+
+/* Soft warm bokeh glow behind the snow globe */
+.stage-bokeh {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(240px circle at 50% 52%, rgba(255, 196, 104, 0.2), transparent 68%),
+    radial-gradient(120px circle at 24% 30%, rgba(255, 184, 88, 0.13), transparent 65%),
+    radial-gradient(95px circle at 76% 28%, rgba(156, 33, 50, 0.22), transparent 65%),
+    radial-gradient(110px circle at 72% 72%, rgba(232, 190, 102, 0.14), transparent 65%),
+    radial-gradient(85px circle at 28% 74%, rgba(255, 168, 76, 0.11), transparent 65%);
+  z-index: 0;
+}
+
+.stage.is-shaking {
+  animation: globeShake 0.68s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes globeShake {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  12% { transform: translate3d(-9px, -3px, 0) rotate(-3.2deg); }
+  26% { transform: translate3d(10px, 2px, 0) rotate(3.4deg); }
+  40% { transform: translate3d(-8px, -2px, 0) rotate(-2.6deg); }
+  56% { transform: translate3d(7px, 2px, 0) rotate(2.1deg); }
+  72% { transform: translate3d(-4px, -1px, 0) rotate(-1.2deg); }
+  86% { transform: translate3d(2px, 0, 0) rotate(0.6deg); }
 }
 
 model-viewer {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
   --poster-color: transparent;
@@ -191,7 +317,7 @@ model-viewer::part(default-ar-button) {
   left: 50%;
   bottom: 18px;
   transform: translateX(-50%);
-  width: min(260px, 70%);
+  width: min(260px, 72%);
   padding: 8px 14px;
   border-radius: var(--radius-pill);
   background: var(--glass-bg-strong);
@@ -221,7 +347,7 @@ model-viewer::part(default-ar-button) {
   width: 100%;
   height: 4px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 240, 210, 0.14);
   overflow: hidden;
 }
 
@@ -233,10 +359,106 @@ model-viewer::part(default-ar-button) {
   transition: width 0.18s ease-out;
 }
 
+/* Tap-to-Unwrap Festive CTA Overlay */
+.unwrap-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 24px 18px;
+  background: radial-gradient(circle at 50% 55%, rgba(22, 12, 9, 0.06) 0%, rgba(22, 12, 9, 0.38) 100%);
+  transition: opacity 0.4s ease, visibility 0.4s ease;
+}
+
+.unwrap-overlay.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.unwrap-cta {
+  appearance: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 13px;
+  padding: 13px 22px 13px 16px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid rgba(232, 190, 102, 0.78);
+  background: linear-gradient(135deg, rgba(156, 33, 50, 0.94) 0%, rgba(112, 20, 34, 0.96) 100%);
+  color: var(--cream-white);
+  font-family: inherit;
+  text-align: left;
+  box-shadow:
+    0 14px 36px rgba(10, 3, 2, 0.65),
+    0 0 28px rgba(232, 190, 102, 0.28),
+    inset 0 1px 0 rgba(255, 243, 209, 0.35);
+  transition: transform 0.18s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+  animation: ctaFloat 2.8s ease-in-out infinite;
+  touch-action: manipulation;
+}
+
+.unwrap-cta:hover {
+  transform: translateY(-2px) scale(1.02);
+  border-color: var(--gold-100);
+  box-shadow:
+    0 16px 40px rgba(10, 3, 2, 0.72),
+    0 0 36px rgba(232, 190, 102, 0.42),
+    inset 0 1px 0 rgba(255, 243, 209, 0.5);
+}
+
+.unwrap-cta:active {
+  transform: scale(0.97);
+}
+
+.unwrap-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--gold-100) 0%, var(--gold-300) 58%, var(--gold-500) 100%);
+  color: #2b120e;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.unwrap-icon svg {
+  width: 21px;
+  height: 21px;
+}
+
+.unwrap-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.unwrap-text strong {
+  font-family: var(--font-display);
+  font-size: 1.04rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--gold-100);
+}
+
+.unwrap-text small {
+  font-size: 0.76rem;
+  color: rgba(253, 246, 234, 0.86);
+}
+
+@keyframes ctaFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
 /* Status banner for errors or helpful tips */
 .status-toast {
   position: absolute;
-  top: 8px;
+  top: 12px;
   left: 50%;
   transform: translateX(-50%) translateY(-8px);
   padding: 8px 16px;
@@ -245,7 +467,7 @@ model-viewer::part(default-ar-button) {
   border: 1px solid var(--glass-border);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  color: var(--frost-white);
+  color: var(--cream-white);
   font-size: 0.82rem;
   box-shadow: var(--shadow-soft);
   opacity: 0;
@@ -253,7 +475,7 @@ model-viewer::part(default-ar-button) {
   transition: opacity 0.25s ease, transform 0.25s ease;
   z-index: 10;
   text-align: center;
-  max-width: min(92vw, 440px);
+  max-width: min(90%, 420px);
 }
 
 .status-toast.visible {
@@ -261,14 +483,89 @@ model-viewer::part(default-ar-button) {
   transform: translateX(-50%) translateY(0);
 }
 
-/* Bottom Controls Dock */
+/* ==========================================================================
+   Holiday Greeting Card from Family Rogers
+   ========================================================================== */
+
+.greeting-card {
+  position: relative;
+  padding: 24px 24px 22px;
+  border-radius: var(--radius-card);
+  background:
+    linear-gradient(160deg, rgba(122, 24, 38, 0.34) 0%, rgba(34, 15, 16, 0.86) 52%, rgba(22, 12, 9, 0.92) 100%);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow:
+    var(--shadow-soft),
+    inset 0 1px 0 rgba(255, 243, 209, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: center;
+}
+
+.greeting-card::after {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border-radius: calc(var(--radius-card) - 6px);
+  border: 1px solid rgba(232, 190, 102, 0.16);
+  pointer-events: none;
+}
+
+.greeting-ornament {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--gold-300);
+}
+
+.greeting-ornament span {
+  flex: 0 1 44px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(232, 190, 102, 0.65), transparent);
+}
+
+.greeting-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.2rem, 2vw, 1.5rem);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--gold-100);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45);
+}
+
+.greeting-body {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.62;
+  color: rgba(253, 246, 234, 0.92);
+  font-style: italic;
+}
+
+.greeting-signature {
+  margin: 4px 0 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--gold-300);
+  letter-spacing: 0.02em;
+}
+
+/* ==========================================================================
+   Bottom Controls Dock
+   ========================================================================== */
+
 .controls-dock {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
-  max-width: 760px;
+  max-width: 920px;
   margin: 0 auto;
 }
 
@@ -277,7 +574,7 @@ model-viewer::part(default-ar-button) {
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 9px;
   padding: 10px 12px;
   border-radius: 26px;
   background: var(--glass-bg);
@@ -289,10 +586,10 @@ model-viewer::part(default-ar-button) {
 
 .btn {
   appearance: none;
-  border: 1px solid transparent;
+  border: 1px solid rgba(232, 190, 102, 0.16);
   border-radius: var(--radius-pill);
   font-family: inherit;
-  font-size: 0.88rem;
+  font-size: 0.87rem;
   font-weight: 600;
   line-height: 1;
   cursor: pointer;
@@ -300,20 +597,25 @@ model-viewer::part(default-ar-button) {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 12px 18px;
-  color: var(--frost-white);
-  background: rgba(255, 255, 255, 0.08);
-  transition: transform 0.16s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  padding: 12px 17px;
+  color: var(--cream-white);
+  background: rgba(255, 243, 209, 0.07);
+  transition: transform 0.16s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
   touch-action: manipulation;
 }
 
-.btn:hover {
-  background: rgba(255, 255, 255, 0.14);
+.btn:hover:not(:disabled) {
+  background: rgba(255, 243, 209, 0.14);
   border-color: var(--glass-border-hover);
 }
 
-.btn:active {
+.btn:active:not(:disabled) {
   transform: scale(0.97);
+}
+
+.btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
 }
 
 .btn:focus-visible {
@@ -322,36 +624,49 @@ model-viewer::part(default-ar-button) {
 }
 
 .btn svg {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   flex-shrink: 0;
 }
 
-/* Primary Gold CTA */
+/* Primary Brass/Gold CTA */
 .btn-primary {
-  background: linear-gradient(135deg, #f3d382 0%, #d89f3c 55%, #b87c24 100%);
-  color: #161005;
-  border-color: rgba(255, 242, 204, 0.5);
-  padding: 13px 22px;
-  font-size: 0.94rem;
+  background: linear-gradient(135deg, #f5d88b 0%, #d89d3e 55%, #b27420 100%);
+  color: #1f0e08;
+  border-color: rgba(255, 243, 209, 0.55);
+  padding: 13px 21px;
+  font-size: 0.92rem;
   font-weight: 700;
   box-shadow:
-    0 8px 26px rgba(217, 164, 65, 0.36),
+    0 8px 24px rgba(200, 145, 53, 0.36),
     inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
-.btn-primary:hover {
-  background: linear-gradient(135deg, #fae09b 0%, #e1aa47 55%, #c5882b 100%);
-  border-color: rgba(255, 242, 204, 0.85);
+.btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #fce4a2 0%, #e1a849 55%, #c18026 100%);
+  border-color: rgba(255, 243, 209, 0.88);
   box-shadow:
-    0 10px 30px rgba(217, 164, 65, 0.48),
+    0 10px 28px rgba(200, 145, 53, 0.5),
     inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+/* Mulled-Wine Crimson Accent Button (Shake Globe) */
+.btn-crimson {
+  background: linear-gradient(135deg, rgba(156, 33, 50, 0.88) 0%, rgba(122, 24, 38, 0.92) 100%);
+  border-color: rgba(232, 190, 102, 0.42);
+  color: var(--gold-100);
+  box-shadow: 0 6px 18px rgba(122, 24, 38, 0.36);
+}
+
+.btn-crimson:hover:not(:disabled) {
+  background: linear-gradient(135deg, rgba(176, 40, 59, 0.95) 0%, rgba(138, 28, 44, 0.96) 100%);
+  border-color: var(--gold-300);
 }
 
 /* Active toggle state for Music button */
 .btn[aria-pressed='true'] {
-  background: rgba(217, 164, 65, 0.22);
-  border-color: rgba(243, 207, 122, 0.6);
+  background: rgba(232, 190, 102, 0.22);
+  border-color: rgba(232, 190, 102, 0.68);
   color: var(--gold-100);
 }
 
@@ -391,8 +706,16 @@ model-viewer::part(default-ar-button) {
 
 .compat-note {
   margin: 0;
-  font-size: 0.75rem;
-  color: var(--slate-muted);
+  font-size: 0.76rem;
+  color: var(--warm-muted);
+  text-align: center;
+  letter-spacing: 0.01em;
+}
+
+.audio-tip {
+  margin: 0;
+  font-size: 0.73rem;
+  color: rgba(232, 190, 102, 0.84);
   text-align: center;
   letter-spacing: 0.01em;
 }
@@ -417,14 +740,14 @@ dialog.qr-dialog {
   width: min(92vw, 390px);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-card);
-  background: linear-gradient(180deg, rgba(16, 28, 56, 0.96) 0%, rgba(9, 16, 33, 0.98) 100%);
-  color: var(--frost-white);
-  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72);
+  background: linear-gradient(180deg, rgba(42, 18, 20, 0.97) 0%, rgba(22, 12, 9, 0.98) 100%);
+  color: var(--cream-white);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.76);
   overflow: hidden;
 }
 
 dialog.qr-dialog::backdrop {
-  background: rgba(4, 8, 18, 0.74);
+  background: rgba(14, 6, 4, 0.78);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
@@ -456,8 +779,8 @@ dialog.qr-dialog::backdrop {
 .dialog-close {
   appearance: none;
   border: 1px solid var(--glass-border);
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--frost-white);
+  background: rgba(255, 243, 209, 0.06);
+  color: var(--cream-white);
   width: 34px;
   height: 34px;
   border-radius: 50%;
@@ -469,7 +792,7 @@ dialog.qr-dialog::backdrop {
 }
 
 .dialog-close:hover {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 243, 209, 0.14);
   border-color: var(--glass-border-hover);
 }
 
@@ -477,7 +800,7 @@ dialog.qr-dialog::backdrop {
   margin: 0;
   font-size: 0.86rem;
   line-height: 1.45;
-  color: var(--slate-muted);
+  color: var(--warm-muted);
 }
 
 .qr-frame {
@@ -487,8 +810,8 @@ dialog.qr-dialog::backdrop {
   border-radius: 18px;
   background: #ffffff;
   box-shadow:
-    0 12px 32px rgba(0, 0, 0, 0.35),
-    0 0 0 3px rgba(243, 207, 122, 0.35);
+    0 12px 32px rgba(0, 0, 0, 0.4),
+    0 0 0 3px rgba(232, 190, 102, 0.42);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -504,8 +827,8 @@ dialog.qr-dialog::backdrop {
   width: 100%;
   padding: 8px 12px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 243, 209, 0.06);
+  border: 1px solid rgba(232, 190, 102, 0.16);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.74rem;
   color: var(--gold-100);
@@ -532,7 +855,33 @@ dialog.qr-dialog::backdrop {
    Responsive Adjustments
    ========================================================================== */
 
+@media (max-width: 900px) {
+  .main-layout {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .stage {
+    height: clamp(320px, 49dvh, 460px);
+  }
+
+  .greeting-card {
+    padding: 18px 20px;
+    gap: 8px;
+  }
+
+  .greeting-body {
+    font-size: 0.88rem;
+    line-height: 1.54;
+  }
+}
+
 @media (max-width: 640px) {
+  .app-shell {
+    padding-top: max(26px, calc(env(safe-area-inset-top) + 14px));
+    gap: 12px;
+  }
+
   .top-bar {
     flex-direction: column;
     align-items: flex-start;
@@ -557,7 +906,7 @@ dialog.qr-dialog::backdrop {
   }
 
   .controls-bar .btn:not(.btn-primary) {
-    flex: 1;
+    flex: 1 1 calc(50% - 8px);
     padding: 11px 12px;
     font-size: 0.82rem;
   }
@@ -566,6 +915,12 @@ dialog.qr-dialog::backdrop {
 @media (prefers-reduced-motion: reduce) {
   #snow-canvas {
     display: none;
+  }
+
+  .bulb,
+  .unwrap-cta,
+  .stage.is-shaking {
+    animation: none;
   }
 
   .btn[aria-pressed='true'] .eq-bars span {

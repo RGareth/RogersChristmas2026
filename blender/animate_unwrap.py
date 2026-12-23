@@ -1,14 +1,19 @@
 """
-Animates the AR Munich Christmas Snow Globe timeline (30 fps, frames 0..360 = 12.0s):
-- Act 1 (0.0s - 4.5s, frames 0..135):
-    * 0.0s - 1.0s (0..30): Closed luxury present pause
-    * 1.0s - 2.2s (30..66): Gold bow & tag untie, twist, lift upward & shrink away
-    * 2.0s - 3.2s (60..96): Box lid lifts smoothly away & shrinks to zero
-    * 2.2s - 3.5s (66..105): 4 box walls hinge outward 90° flat like an explosion gift box
-    * 3.5s - 4.5s (105..135): Unfolded walls & box bottom shrink smoothly beneath the walnut base
-- Act 2 (3.5s - 12.0s, continuous helical snowfall across 0..360):
-    * ~200 snowflakes gently swirling and falling inside the glass dome with seamless
-      scale-out/wrap/scale-in transitions so snow loops cleanly in both .glb and .usdz.
+Animates the AR Munich Christmas Snow Globe (v2):
+- Dual-clip NLA mode for glTF (.glb):
+    1. 'Unwrap' (0.0s - 4.5s, frames 0..135 at 30 fps):
+       Luxury present unties, lid lifts, walls unfold 90 deg & tuck beneath base,
+       while ~220 snowflakes burst into a lively swirl inside the glass dome.
+    2. 'Snowfall' (0.0s - 20.0s, frames 0..600 at 30 fps):
+       Present stays permanently hidden (scale = 0.0001). The ~220 snowflakes
+       swirl briskly in the upper dome (as if freshly unwrapped or shaken), then
+       gradually slow down, drift downward, and settle naturally onto the snowy
+       ground, roofs, and Christmas tree by t = 18..20s!
+- Single 30-second continuous timeline for USDZ (.usdz) (frames 0..900 at 30 fps):
+    * 0.0s - 4.5s  (0..135):   Present unwraps once; snowflakes burst into swirl.
+    * 4.5s - 26.0s (135..780): Snowflakes swirl and gradually drift down to settle
+                               on the ground, roofs, and Christmas tree.
+    * 26.0s - 30.0s (780..900): Calm settled snow scene (sparse keyframes).
 """
 
 import math
@@ -18,21 +23,19 @@ from build_scene import GLOBE_CENTER_Z, GLOBE_RADIUS, GROUND_Z
 
 
 FPS = 30
-FRAME_START = 0
-FRAME_END = 360  # 12.0 seconds at 30 fps
+UNWRAP_END = 135      # 4.5s at 30 fps
+SNOWFALL_END = 600    # 20.0s at 30 fps
+USDZ_END = 900        # 30.0s at 30 fps
 
 
-def _iter_object_fcurves(obj: bpy.types.Object):
-    """Yield all F-Curves for an object, compatible with Blender 4.x and 5.x slotted Actions."""
-    ad = obj.animation_data
-    if not ad or not ad.action:
+def _iter_action_fcurves(action: bpy.types.Action):
+    """Yield all F-Curves from an Action, compatible with Blender 4.x and 5.x slotted Actions."""
+    if action is None:
         return
-    action = ad.action
     if hasattr(action, "fcurves") and action.fcurves:
         for fc in action.fcurves:
             yield fc
         return
-    # Blender 5.x layered/slotted action API
     if hasattr(action, "layers"):
         for layer in action.layers:
             for strip in layer.strips:
@@ -42,13 +45,18 @@ def _iter_object_fcurves(obj: bpy.types.Object):
                             yield fc
 
 
-def _set_interpolation(obj: bpy.types.Object, interp: str = "BEZIER"):
-    for fc in _iter_object_fcurves(obj):
+def _set_action_interp(action: bpy.types.Action, interp: str = "BEZIER"):
+    for fc in _iter_action_fcurves(action):
         for kp in fc.keyframe_points:
             kp.interpolation = interp
             if interp == "BEZIER":
                 kp.handle_left_type = "AUTO_CLAMPED"
                 kp.handle_right_type = "AUTO_CLAMPED"
+
+
+def _clear_object_anim(obj: bpy.types.Object):
+    if obj.animation_data:
+        obj.animation_data_clear()
 
 
 def _key_transform(obj: bpy.types.Object, frame: int):
@@ -57,63 +65,127 @@ def _key_transform(obj: bpy.types.Object, frame: int):
     obj.keyframe_insert(data_path="scale", frame=frame)
 
 
-def animate_gift_unwrap(gift_parts: dict):
-    """Keyframe Act 1 (0.0s - 4.5s) luxury gift unwrap with clean end-state through 12.0s."""
-    bow = gift_parts["bow"]
-    lid = gift_parts["lid"]
-    bottom = gift_parts["bottom"]
-    walls = gift_parts["walls"]
+def _push_action_to_nla(obj: bpy.types.Object, track_name: str, action: bpy.types.Action, frame_end: int):
+    ad = obj.animation_data
+    if ad is None:
+        ad = obj.animation_data_create()
+    track = ad.nla_tracks.new()
+    track.name = track_name
+    strip = track.strips.new(name=track_name, start=0, action=action)
+    strip.action_frame_start = 0
+    strip.action_frame_end = frame_end
+    strip.frame_start = 0
+    strip.frame_end = frame_end
+    ad.action = None
 
-    # --- 1. Gold Bow & Gift Tag (frames 0..30 hold, 30..66 untie, lift & shrink) ---
-    bow_start_loc = tuple(bow.location)
-    bow.location = bow_start_loc
-    bow.rotation_euler = (0.0, 0.0, 0.0)
-    bow.scale = (1.0, 1.0, 1.0)
-    _key_transform(bow, 0)
-    _key_transform(bow, 30)
 
-    # Slight flourish lift & untwist
-    bow.location = (bow_start_loc[0], bow_start_loc[1], bow_start_loc[2] + 0.055)
-    bow.rotation_euler = (0.0, 0.0, math.radians(35.0))
-    bow.scale = (1.08, 1.08, 1.08)
-    _key_transform(bow, 44)
+def _capture_gift_rest_poses(gift_parts: dict) -> dict:
+    """Capture original frame-0 rest locations so multiple animation setups stay exact."""
+    poses = {
+        "bow": tuple(gift_parts["bow"].location),
+        "lid": tuple(gift_parts["lid"].location),
+        "bottom": tuple(gift_parts["bottom"].location),
+        "walls": {k: tuple(w.location) for k, w in gift_parts["walls"].items()},
+    }
+    return poses
 
-    # Lift higher and vanish smoothly
-    bow.location = (bow_start_loc[0], bow_start_loc[1], bow_start_loc[2] + 0.145)
-    bow.rotation_euler = (0.0, 0.0, math.radians(95.0))
-    bow.scale = (0.0001, 0.0001, 0.0001)
-    _key_transform(bow, 66)
-    _key_transform(bow, FRAME_END)
-    _set_interpolation(bow, "BEZIER")
 
-    # --- 2. Box Lid (frames 0..60 hold, 60..96 lift upward & shrink away) ---
-    lid_start_loc = tuple(lid.location)
-    lid.location = lid_start_loc
-    lid.rotation_euler = (0.0, 0.0, 0.0)
-    lid.scale = (1.0, 1.0, 1.0)
-    _key_transform(lid, 0)
-    _key_transform(lid, 60)
+def _compute_settle_z(x: float, y: float) -> float:
+    """
+    Compute realistic landing Z height for a snowflake settling at (x, y) inside the dome:
+    lands softly on the Christmas tree, Frauenkirche roof, Neues Rathaus roof,
+    Christkindlmarkt stall roofs, or the sculpted Marienplatz snow ground!
+    """
+    # Base snow ground height (matches build_snow_ground terrain)
+    r = math.sqrt(x * x + y * y)
+    frac = min(1.0, r / 0.0655)
+    ang = math.atan2(y, x)
+    drift = 0.0
+    if frac > 0.55:
+        drift += 0.0038 * ((frac - 0.55) / 0.45) ** 1.6 * (0.65 + 0.35 * math.sin(ang * 3.0 + 0.7))
+    if y > 0.015:
+        drift += 0.0018 * min(1.0, (y - 0.015) / 0.04)
+    z_ground = GROUND_Z + 0.0022 + drift
 
-    # Clear the top of the box
-    lid.location = (0.0, 0.0, lid_start_loc[2] + 0.085)
-    lid.rotation_euler = (math.radians(-6.0), math.radians(5.0), math.radians(8.0))
-    lid.scale = (0.95, 0.95, 0.95)
-    _key_transform(lid, 76)
+    # 1. Christmas tree cone at (-0.024, -0.015), radius ~0.0135
+    dt = math.sqrt((x + 0.024) ** 2 + (y + 0.015) ** 2)
+    if dt < 0.0135:
+        tree_h = 0.009 + (1.0 - dt / 0.0135) * 0.036
+        return GROUND_Z + 0.002 + tree_h
 
-    # Lift away and shrink smoothly to zero
-    lid.location = (0.0, 0.0, lid_start_loc[2] + 0.185)
-    lid.rotation_euler = (math.radians(-14.0), math.radians(10.0), math.radians(18.0))
-    lid.scale = (0.0001, 0.0001, 0.0001)
-    _key_transform(lid, 96)
-    _key_transform(lid, FRAME_END)
-    _set_interpolation(lid, "BEZIER")
+    # 2. Frauenkirche nave & pitched roof around (-0.028, 0.018)
+    dx_f = x + 0.028
+    dy_f = y - 0.018
+    if abs(dx_f) < 0.010 and abs(dy_f) < 0.017:
+        ridge_factor = max(0.0, 1.0 - abs(dx_f) / 0.010)
+        return GROUND_Z + 0.031 + ridge_factor * 0.014
 
-    # --- 3. Four Hinged Explosion Walls (66..105 fold 90° flat, 105..135 shrink beneath base) ---
-    # Verified right-hand rule outward fold rotations:
-    # Front (Y = -half): +90° around X folds +Z toward -Y
-    # Back  (Y = +half): -90° around X folds +Z toward +Y
-    # Left  (X = -half): -90° around Y folds +Z toward -X
-    # Right (X = +half): +90° around Y folds +Z toward +X
+    # 3. Neues Rathaus main facade & pitched roof around (0.014, 0.022)
+    dx_r = x - 0.014
+    dy_r = y - 0.022
+    if abs(dx_r) < 0.027 and abs(dy_r) < 0.0085:
+        ridge_factor = max(0.0, 1.0 - abs(dy_r) / 0.0085)
+        return GROUND_Z + 0.032 + ridge_factor * 0.012
+
+    # 4. Christkindlmarkt stalls snow roofs
+    stalls = [(0.025, -0.015), (0.036, 0.001), (-0.037, -0.001), (0.012, -0.030)]
+    for sx, sy in stalls:
+        if math.sqrt((x - sx) ** 2 + (y - sy) ** 2) < 0.0082:
+            return GROUND_Z + 0.0165
+
+    return z_ground
+
+
+def _generate_flake_params(snowflakes: list) -> list:
+    """Deterministic per-snowflake physics parameters shared across GLB and USDZ."""
+    rng = random.Random(2028)
+    safe_r = GLOBE_RADIUS - 0.0085
+    params = []
+
+    for idx, flake in enumerate(snowflakes):
+        base_scale = flake.scale[0]
+        # Starting position in upper/mid dome for lively swirl
+        r_start = rng.uniform(0.006, safe_r * 0.84)
+        z_ceiling = GLOBE_CENTER_Z + math.sqrt(max(1e-6, safe_r * safe_r - r_start * r_start)) - 0.005
+        z_start = rng.uniform(GROUND_Z + 0.035, max(GROUND_Z + 0.045, z_ceiling))
+        angle0 = rng.uniform(0.0, 2.0 * math.pi)
+
+        # Landing position inside the walkable snow ground radius (<= 0.059 m)
+        r_land = rng.uniform(0.004, 0.058)
+        angle_land = angle0 + rng.uniform(1.4, 3.6) * (1.0 if idx % 2 == 0 else -1.0)
+        x_land = r_land * math.cos(angle_land)
+        y_land = r_land * math.sin(angle_land)
+        z_land = _compute_settle_z(x_land, y_land)
+
+        swirl_dir = 1.0 if (idx % 2 == 0) else -1.0
+        swirl_turns = rng.uniform(1.2, 2.6) * swirl_dir
+        wobble_amp = rng.uniform(0.002, 0.0065)
+        wobble_phase = rng.uniform(0.0, 2.0 * math.pi)
+        # Staggered settle fraction [0.55 .. 0.96] of the snowfall duration
+        settle_frac = rng.uniform(0.55, 0.96)
+
+        params.append({
+            "flake": flake,
+            "base_scale": base_scale,
+            "r_start": r_start,
+            "z_start": z_start,
+            "angle0": angle0,
+            "r_land": r_land,
+            "angle_land": angle_land,
+            "x_land": x_land,
+            "y_land": y_land,
+            "z_land": z_land,
+            "swirl_turns": swirl_turns,
+            "wobble_amp": wobble_amp,
+            "wobble_phase": wobble_phase,
+            "settle_frac": settle_frac,
+        })
+    return params
+
+
+def _keyframe_gift_unwrap_action(gift_parts: dict, rest_poses: dict, end_frame: int, action_suffix: str) -> dict:
+    """Keyframe the luxury present unwrap (0..135) and hold hidden through end_frame."""
+    actions = {}
     fold_rotations = {
         "Front": (math.radians(90.0), 0.0, 0.0),
         "Back":  (math.radians(-90.0), 0.0, 0.0),
@@ -121,30 +193,86 @@ def animate_gift_unwrap(gift_parts: dict):
         "Right": (0.0, math.radians(90.0), 0.0),
     }
 
-    for wname, wall in walls.items():
-        w_start_loc = tuple(wall.location)
-        wall.location = w_start_loc
+    # 1. Bow & Tag (0..30 hold, 30..66 lift, twist & vanish)
+    bow = gift_parts["bow"]
+    act_bow = bpy.data.actions.new(f"GiftBox_GoldBow_{action_suffix}")
+    bow.animation_data_create().action = act_bow
+    b0 = rest_poses["bow"]
+    bow.location = b0
+    bow.rotation_euler = (0.0, 0.0, 0.0)
+    bow.scale = (1.0, 1.0, 1.0)
+    _key_transform(bow, 0)
+    _key_transform(bow, 30)
+
+    bow.location = (b0[0], b0[1], b0[2] + 0.055)
+    bow.rotation_euler = (0.0, 0.0, math.radians(35.0))
+    bow.scale = (1.08, 1.08, 1.08)
+    _key_transform(bow, 44)
+
+    bow.location = (b0[0], b0[1], b0[2] + 0.145)
+    bow.rotation_euler = (0.0, 0.0, math.radians(95.0))
+    bow.scale = (0.0001, 0.0001, 0.0001)
+    _key_transform(bow, 66)
+    if end_frame > 66:
+        _key_transform(bow, end_frame)
+    _set_action_interp(act_bow, "BEZIER")
+    actions[bow] = act_bow
+
+    # 2. Lid (0..60 hold, 60..96 lift & vanish)
+    lid = gift_parts["lid"]
+    act_lid = bpy.data.actions.new(f"GiftBox_Lid_{action_suffix}")
+    lid.animation_data_create().action = act_lid
+    l0 = rest_poses["lid"]
+    lid.location = l0
+    lid.rotation_euler = (0.0, 0.0, 0.0)
+    lid.scale = (1.0, 1.0, 1.0)
+    _key_transform(lid, 0)
+    _key_transform(lid, 60)
+
+    lid.location = (0.0, 0.0, l0[2] + 0.085)
+    lid.rotation_euler = (math.radians(-6.0), math.radians(5.0), math.radians(8.0))
+    lid.scale = (0.95, 0.95, 0.95)
+    _key_transform(lid, 76)
+
+    lid.location = (0.0, 0.0, l0[2] + 0.185)
+    lid.rotation_euler = (math.radians(-14.0), math.radians(10.0), math.radians(18.0))
+    lid.scale = (0.0001, 0.0001, 0.0001)
+    _key_transform(lid, 96)
+    if end_frame > 96:
+        _key_transform(lid, end_frame)
+    _set_action_interp(act_lid, "BEZIER")
+    actions[lid] = act_lid
+
+    # 3. Four Hinged Walls (0..66 hold, 66..105 fold 90 deg, 105..135 tuck & vanish)
+    for wname, wall in gift_parts["walls"].items():
+        act_w = bpy.data.actions.new(f"GiftBox_Wall_{wname}_{action_suffix}")
+        wall.animation_data_create().action = act_w
+        w0 = rest_poses["walls"][wname]
+        wall.location = w0
         wall.rotation_euler = (0.0, 0.0, 0.0)
         wall.scale = (1.0, 1.0, 1.0)
         _key_transform(wall, 0)
         _key_transform(wall, 66)
 
-        # Fold outward flat onto the table
-        wall.location = w_start_loc
+        wall.location = w0
         wall.rotation_euler = fold_rotations[wname]
         wall.scale = (1.0, 1.0, 1.0)
         _key_transform(wall, 105)
 
-        # Slide gently inward & shrink smoothly to zero beneath the walnut base
         wall.location = (0.0, 0.0, 0.001)
         wall.rotation_euler = fold_rotations[wname]
         wall.scale = (0.0001, 0.0001, 0.0001)
         _key_transform(wall, 135)
-        _key_transform(wall, FRAME_END)
-        _set_interpolation(wall, "BEZIER")
+        if end_frame > 135:
+            _key_transform(wall, end_frame)
+        _set_action_interp(act_w, "BEZIER")
+        actions[wall] = act_w
 
-    # --- 4. Gift Box Bottom Pad (holds through fold, shrinks beneath walnut base 105..135) ---
-    bottom.location = (0.0, 0.0, 0.0)
+    # 4. Bottom Pad (0..105 hold, 105..135 shrink beneath walnut base)
+    bottom = gift_parts["bottom"]
+    act_bot = bpy.data.actions.new(f"GiftBox_Bottom_{action_suffix}")
+    bottom.animation_data_create().action = act_bot
+    bottom.location = rest_poses["bottom"]
     bottom.rotation_euler = (0.0, 0.0, 0.0)
     bottom.scale = (1.0, 1.0, 1.0)
     _key_transform(bottom, 0)
@@ -153,104 +281,229 @@ def animate_gift_unwrap(gift_parts: dict):
     bottom.location = (0.0, 0.0, 0.0005)
     bottom.scale = (0.0001, 0.0001, 0.0001)
     _key_transform(bottom, 135)
-    _key_transform(bottom, FRAME_END)
-    _set_interpolation(bottom, "BEZIER")
+    if end_frame > 135:
+        _key_transform(bottom, end_frame)
+    _set_action_interp(act_bot, "BEZIER")
+    actions[bottom] = act_bot
+
+    return actions
 
 
-def animate_snowfall(snowflakes: list):
+def _keyframe_gift_hidden_action(gift_parts: dict, end_frame: int, action_suffix: str) -> dict:
+    """Keep all present parts permanently hidden (scale ~0.0001) for the Snowfall clip.
+    Uses a tiny epsilon change between frame 0 and end_frame so glTF animation size
+    optimization never strips these channels (ensuring the box stays hidden on loop/shake!)."""
+    actions = {}
+    all_parts = [gift_parts["bow"], gift_parts["lid"], gift_parts["bottom"]] + list(gift_parts["walls"].values())
+    for obj in all_parts:
+        act = bpy.data.actions.new(f"{obj.name}_{action_suffix}")
+        obj.animation_data_create().action = act
+        obj.location = (0.0, 0.0, 0.0005)
+        obj.rotation_euler = (0.0, 0.0, 0.0)
+        obj.scale = (0.00010, 0.00010, 0.00010)
+        _key_transform(obj, 0)
+        obj.location = (0.0, 0.0, 0.0006)
+        obj.scale = (0.00012, 0.00012, 0.00012)
+        _key_transform(obj, end_frame)
+        _set_action_interp(act, "LINEAR")
+        actions[obj] = act
+    return actions
+
+
+def _sample_swirl_and_settle(p: dict, u_fall: float, safe_r: float):
     """
-    Animate ~200 snowflakes with gentle helical falling + swirl inside the glass dome.
-    Uses integer cycles over FRAME_START..FRAME_END so the snowfall loops seamlessly
-    and stays strictly inside the glass sphere at every frame.
+    Evaluate snowflake position at normalized snowfall progress u_fall in [0..1].
+    Starts swirling briskly in upper/mid dome, then gradually decelerates and settles
+    softly onto (x_land, y_land, z_land) by u_fall = p['settle_frac'].
     """
-    rng = random.Random(2027)
-    safe_r = GLOBE_RADIUS - 0.0085  # 0.0815 m max radius
-    z_floor = GROUND_Z + 0.0055     # 0.0495 m
+    sf = p["settle_frac"]
+    if u_fall >= sf:
+        return (p["x_land"], p["y_land"], p["z_land"])
 
-    step = 15  # keyframe every 0.5s (24 samples per flake -> ultra-compact & silky smooth)
-    sample_frames = list(range(FRAME_START, FRAME_END + 1, step))
+    t = u_fall / sf  # 0.0 (start) -> 1.0 (settled)
+    # Smooth ease-out swirl damping: brisk at start, gently comes to rest
+    ease_t = 1.0 - (1.0 - t) ** 2.2
+    # Vertical descent with gentle upward buoyancy lift at the very beginning (shake burst!)
+    burst_lift = 0.012 * math.sin(min(1.0, t * 4.5) * math.pi) * (1.0 - t)
+    z = p["z_start"] * (1.0 - ease_t) + p["z_land"] * ease_t + burst_lift
+    z = max(p["z_land"], min(GLOBE_CENTER_Z + safe_r - 0.004, z))
 
-    for idx, flake in enumerate(snowflakes):
-        base_scale = flake.scale[0]
-        # Random cylindrical radius inside the dome
-        r_orbit = rng.uniform(0.008, safe_r * 0.86)
-        # Max vertical ceiling at this radial distance inside sphere
-        z_span_top = GLOBE_CENTER_Z + math.sqrt(max(1e-6, safe_r * safe_r - r_orbit * r_orbit)) - 0.004
-        z_top = max(z_floor + 0.025, z_span_top)
-        z_height = z_top - z_floor
+    # Radius blends from start orbit to landing radius + damped wobble
+    wobble = p["wobble_amp"] * (1.0 - t) ** 1.5 * math.sin(2.0 * math.pi * 3.0 * t + p["wobble_phase"])
+    r_target = p["r_start"] * (1.0 - ease_t) + p["r_land"] * ease_t + wobble
+    max_r_here = math.sqrt(max(1e-6, safe_r * safe_r - (z - GLOBE_CENTER_Z) ** 2)) - 0.003
+    r_cur = max(0.002, min(r_target, max_r_here))
 
-        # Staggered starting phase [0..1), 1 or 2 full falls over the 12s loop
-        phase0 = rng.uniform(0.0, 1.0)
-        cycles = 1 if (idx % 3 != 0) else 2
-        angle0 = rng.uniform(0.0, 2.0 * math.pi)
-        swirl_dir = 1.0 if (idx % 2 == 0) else -1.0
-        swirl_turns = rng.uniform(0.5, 1.5) * swirl_dir
-        wobble_amp = rng.uniform(0.002, 0.006)
-        wobble_freq = rng.choice([1, 2, 3])
+    # Angle spirals smoothly into angle_land as swirl energy decays
+    remaining = (1.0 - ease_t)
+    ang = p["angle_land"] - p["swirl_turns"] * 2.0 * math.pi * remaining
+    return (r_cur * math.cos(ang), r_cur * math.sin(ang), z)
 
-        prev_wrap_count = int(math.floor(phase0))
 
-        for f in sample_frames:
-            u = f / float(FRAME_END)  # 0.0 .. 1.0
-            total_progress = phase0 + cycles * u
-            wrap_count = int(math.floor(total_progress))
-            frac = total_progress - wrap_count  # 0 (top) -> 1 (bottom)
+def setup_glb_nla_animations(scene_handles: dict):
+    """
+    Build TWO named NLA animation tracks across all animated objects for glTF (.glb):
+      1. 'Unwrap'   (0..135, 4.5s): Present unwraps while snow bursts into swirl.
+      2. 'Snowfall' (0..600, 20.0s): Present hidden; snow swirls briskly and settles on ground/roofs/tree.
+    """
+    scene = bpy.context.scene
+    scene.render.fps = FPS
+    scene.frame_start = 0
+    scene.frame_end = SNOWFALL_END
 
-            # If a wrap occurred between previous sample and this sample, insert a clean
-            # invisible teleport (scale to 0 at bottom, jump to top at scale 0, scale back up)
-            if wrap_count > prev_wrap_count and f > FRAME_START:
-                f_prev = f - step
-                # Compute exact wrap frame
-                u_wrap = (wrap_count - phase0) / float(cycles)
-                f_wrap = max(f_prev + 1, min(f - 1, int(round(u_wrap * FRAME_END))))
+    gift_parts = scene_handles["gift_parts"]
+    snowflakes = scene_handles["snowflakes"]
+    rest_poses = scene_handles.setdefault("gift_rest_poses", _capture_gift_rest_poses(gift_parts))
+    flake_params = scene_handles.setdefault("flake_params", _generate_flake_params(snowflakes))
 
-                # Shrink at bottom right before wrap
-                ang_w = angle0 + swirl_turns * 2.0 * math.pi * u_wrap
-                r_w = min(r_orbit, math.sqrt(max(1e-6, safe_r * safe_r - (z_floor - GLOBE_CENTER_Z) ** 2)) - 0.003)
-                flake.location = (r_w * math.cos(ang_w), r_w * math.sin(ang_w), z_floor)
-                flake.scale = (0.0001, 0.0001, 0.0001)
-                flake.keyframe_insert(data_path="location", frame=f_wrap)
-                flake.keyframe_insert(data_path="scale", frame=f_wrap)
+    # Clear any prior animation data
+    all_gift = [gift_parts["bow"], gift_parts["lid"], gift_parts["bottom"]] + list(gift_parts["walls"].values())
+    for obj in all_gift + snowflakes:
+        _clear_object_anim(obj)
 
-                # Teleport to top at next frame while still scale 0
-                f_reappear = min(f, f_wrap + 1)
-                r_top = min(r_orbit, math.sqrt(max(1e-6, safe_r * safe_r - (z_top - GLOBE_CENTER_Z) ** 2)) - 0.003)
-                flake.location = (r_top * math.cos(ang_w), r_top * math.sin(ang_w), z_top)
-                flake.scale = (0.0001, 0.0001, 0.0001)
-                flake.keyframe_insert(data_path="location", frame=f_reappear)
-                flake.keyframe_insert(data_path="scale", frame=f_reappear)
+    # --- Track 1: 'Unwrap' (0..135 = 4.5s) ---
+    gift_unwrap_acts = _keyframe_gift_unwrap_action(gift_parts, rest_poses, UNWRAP_END, "Unwrap")
+    for obj, act in gift_unwrap_acts.items():
+        _push_action_to_nla(obj, "Unwrap", act, UNWRAP_END)
 
-            prev_wrap_count = wrap_count
-
-            z = z_top - frac * z_height
-            # Clamp radial distance dynamically to stay strictly inside the sphere
+    safe_r = GLOBE_RADIUS - 0.0085
+    unwrap_snow_frames = [0, 27, 54, 81, 108, 135]
+    for idx, p in enumerate(flake_params):
+        flake = p["flake"]
+        act = bpy.data.actions.new(f"{flake.name}_Unwrap")
+        flake.animation_data_create().action = act
+        sc = p["base_scale"]
+        for f in unwrap_snow_frames:
+            u = f / float(UNWRAP_END)
+            # Lively swirl burst during unwrap leading seamlessly into Snowfall frame 0!
+            ang = p["angle_land"] - p["swirl_turns"] * 2.0 * math.pi * (1.0 + 0.35 * (1.0 - u))
+            z = p["z_start"] - 0.015 * (1.0 - u) * math.cos(u * math.pi)
+            z = max(GROUND_Z + 0.012, min(GLOBE_CENTER_Z + safe_r - 0.005, z))
             max_r_here = math.sqrt(max(1e-6, safe_r * safe_r - (z - GLOBE_CENTER_Z) ** 2)) - 0.003
-            r_cur = min(r_orbit + wobble_amp * math.sin(2.0 * math.pi * wobble_freq * u), max(0.003, max_r_here))
-            ang = angle0 + swirl_turns * 2.0 * math.pi * u
-
-            # Soft fade-in near top & fade-out near bottom
-            edge_fade = 1.0
-            if frac < 0.08:
-                edge_fade = max(0.05, frac / 0.08)
-            elif frac > 0.92:
-                edge_fade = max(0.05, (1.0 - frac) / 0.08)
-            sc = base_scale * edge_fade
-
+            r_cur = min(p["r_start"], max(0.003, max_r_here))
             flake.location = (r_cur * math.cos(ang), r_cur * math.sin(ang), z)
             flake.scale = (sc, sc, sc)
             flake.keyframe_insert(data_path="location", frame=f)
             flake.keyframe_insert(data_path="scale", frame=f)
+        _set_action_interp(act, "LINEAR")
+        _push_action_to_nla(flake, "Unwrap", act, UNWRAP_END)
 
-        _set_interpolation(flake, "LINEAR")
+    # --- Track 2: 'Snowfall' (0..600 = 20.0s) ---
+    gift_hidden_acts = _keyframe_gift_hidden_action(gift_parts, SNOWFALL_END, "Snowfall")
+    for obj, act in gift_hidden_acts.items():
+        _push_action_to_nla(obj, "Snowfall", act, SNOWFALL_END)
+
+    # Sparse keyframes every 25 frames (25 samples over 20s -> compact & silky smooth)
+    snow_frames = list(range(0, SNOWFALL_END + 1, 25))
+    for p in flake_params:
+        flake = p["flake"]
+        act = bpy.data.actions.new(f"{flake.name}_Snowfall")
+        flake.animation_data_create().action = act
+        sc = p["base_scale"]
+        settled = False
+        for f in snow_frames:
+            u_fall = f / float(SNOWFALL_END)
+            if u_fall >= p["settle_frac"]:
+                if not settled:
+                    # Insert exact settle frame + final hold frame (sparse!)
+                    f_settle = min(SNOWFALL_END, int(round(p["settle_frac"] * SNOWFALL_END)))
+                    flake.location = (p["x_land"], p["y_land"], p["z_land"])
+                    flake.scale = (sc, sc, sc)
+                    flake.keyframe_insert(data_path="location", frame=f_settle)
+                    flake.keyframe_insert(data_path="scale", frame=f_settle)
+                    settled = True
+                continue
+            loc = _sample_swirl_and_settle(p, u_fall, safe_r)
+            flake.location = loc
+            flake.scale = (sc, sc, sc)
+            flake.keyframe_insert(data_path="location", frame=f)
+            flake.keyframe_insert(data_path="scale", frame=f)
+
+        # Final hold keyframe at SNOWFALL_END
+        flake.location = (p["x_land"], p["y_land"], p["z_land"])
+        flake.scale = (sc, sc, sc)
+        flake.keyframe_insert(data_path="location", frame=SNOWFALL_END)
+        flake.keyframe_insert(data_path="scale", frame=SNOWFALL_END)
+        _set_action_interp(act, "LINEAR")
+        _push_action_to_nla(flake, "Snowfall", act, SNOWFALL_END)
+
+    scene.frame_set(0)
+    print("[ANIM] Configured dual NLA tracks for GLB: 'Unwrap' (0..135) and 'Snowfall' (0..600).")
 
 
-def setup_animation(scene_handles: dict):
+def setup_usdz_single_timeline(scene_handles: dict):
+    """
+    Build a single continuous 30-second timeline (0..900 at 30 fps) for USDZ:
+      * 0..135   (0.0-4.5s):  Present unwraps once; snowflakes burst into swirl.
+      * 135..780 (4.5-26.0s): Snowflakes swirl briskly, then gradually drift down & settle.
+      * 780..900 (26.0-30.0s): Calm settled snow scene (sparse keyframes for compact USDZ).
+    """
     scene = bpy.context.scene
     scene.render.fps = FPS
-    scene.frame_start = FRAME_START
-    scene.frame_end = FRAME_END
-    scene.frame_set(FRAME_START)
+    scene.frame_start = 0
+    scene.frame_end = USDZ_END
 
-    animate_gift_unwrap(scene_handles["gift_parts"])
-    animate_snowfall(scene_handles["snowflakes"])
+    gift_parts = scene_handles["gift_parts"]
+    snowflakes = scene_handles["snowflakes"]
+    rest_poses = scene_handles.setdefault("gift_rest_poses", _capture_gift_rest_poses(gift_parts))
+    flake_params = scene_handles.setdefault("flake_params", _generate_flake_params(snowflakes))
+
+    all_gift = [gift_parts["bow"], gift_parts["lid"], gift_parts["bottom"]] + list(gift_parts["walls"].values())
+    for obj in all_gift + snowflakes:
+        _clear_object_anim(obj)
+
+    # 1. Present unwraps 0..135 and stays hidden through 900
+    _keyframe_gift_unwrap_action(gift_parts, rest_poses, USDZ_END, "USDZ")
+
+    # 2. Snowflakes swirl during unwrap (0..135), then swirl & settle (135..780), then hold calm (780..900)
+    safe_r = GLOBE_RADIUS - 0.0085
+    usdz_fall_start = 135
+    usdz_fall_end = 780
+    fall_span = float(usdz_fall_end - usdz_fall_start)
+    sample_frames = [0, 45, 90, 135] + list(range(165, usdz_fall_end + 1, 30))
+
+    for p in flake_params:
+        flake = p["flake"]
+        act = bpy.data.actions.new(f"{flake.name}_USDZ")
+        flake.animation_data_create().action = act
+        sc = p["base_scale"]
+        settled = False
+
+        for f in sample_frames:
+            if f < usdz_fall_start:
+                u = f / float(usdz_fall_start)
+                ang = p["angle_land"] - p["swirl_turns"] * 2.0 * math.pi * (1.0 + 0.35 * (1.0 - u))
+                z = p["z_start"] - 0.015 * (1.0 - u) * math.cos(u * math.pi)
+                z = max(GROUND_Z + 0.012, min(GLOBE_CENTER_Z + safe_r - 0.005, z))
+                max_r_here = math.sqrt(max(1e-6, safe_r * safe_r - (z - GLOBE_CENTER_Z) ** 2)) - 0.003
+                r_cur = min(p["r_start"], max(0.003, max_r_here))
+                flake.location = (r_cur * math.cos(ang), r_cur * math.sin(ang), z)
+                flake.scale = (sc, sc, sc)
+                flake.keyframe_insert(data_path="location", frame=f)
+                flake.keyframe_insert(data_path="scale", frame=f)
+            else:
+                u_fall = (f - usdz_fall_start) / fall_span
+                if u_fall >= p["settle_frac"]:
+                    if not settled:
+                        f_settle = min(usdz_fall_end, int(round(usdz_fall_start + p["settle_frac"] * fall_span)))
+                        flake.location = (p["x_land"], p["y_land"], p["z_land"])
+                        flake.scale = (sc, sc, sc)
+                        flake.keyframe_insert(data_path="location", frame=f_settle)
+                        flake.keyframe_insert(data_path="scale", frame=f_settle)
+                        settled = True
+                    continue
+                loc = _sample_swirl_and_settle(p, u_fall, safe_r)
+                flake.location = loc
+                flake.scale = (sc, sc, sc)
+                flake.keyframe_insert(data_path="location", frame=f)
+                flake.keyframe_insert(data_path="scale", frame=f)
+
+        # Hold calm settled snow through frame 900 (30.0s)
+        flake.location = (p["x_land"], p["y_land"], p["z_land"])
+        flake.scale = (sc, sc, sc)
+        flake.keyframe_insert(data_path="location", frame=USDZ_END)
+        flake.keyframe_insert(data_path="scale", frame=USDZ_END)
+        _set_action_interp(act, "LINEAR")
+
     scene.frame_set(0)
+    print("[ANIM] Configured single 30s timeline (0..900) for USDZ export.")

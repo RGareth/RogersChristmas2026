@@ -15,6 +15,8 @@ Outputs:
   - web/assets/christmas_loop.mp3 (192 kbps stereo via ffmpeg)
   - audio/christmas_loop.m4a (192 kbps AAC stereo via afconvert/ffmpeg)
   - web/assets/christmas_loop.m4a (copy for web / USDZ tooling)
+  - audio/christmas_loop_mono.m4a (48 kHz, 1-ch mono AAC 128 kbps, -1.0 dBFS peak for Apple USDZ SpatialAudio)
+  - web/assets/shake_sfx.mp3 (~1.25s snow-globe shake + sleigh-bell shimmer SFX)
 """
 
 import os
@@ -22,6 +24,7 @@ import sys
 import math
 import wave
 import shutil
+import tempfile
 import subprocess
 from pathlib import Path
 
@@ -495,7 +498,8 @@ def render_audio() -> np.ndarray:
 
 def write_wav(path: Path, stereo: np.ndarray) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    interleaved = np.empty(N_SAMPLES * 2, dtype=np.int16)
+    n_frames = stereo.shape[1]
+    interleaved = np.empty(n_frames * 2, dtype=np.int16)
     interleaved[0::2] = np.clip(np.round(stereo[0] * 32767.0), -32768, 32767).astype(np.int16)
     interleaved[1::2] = np.clip(np.round(stereo[1] * 32767.0), -32768, 32767).astype(np.int16)
     with wave.open(str(path), "wb") as wf:
@@ -505,67 +509,279 @@ def write_wav(path: Path, stereo: np.ndarray) -> None:
         wf.writeframes(interleaved.tobytes())
 
 
+def write_mono_wav(path: Path, mono: np.ndarray) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    samples = np.clip(np.round(mono * 32767.0), -32768, 32767).astype(np.int16)
+    with wave.open(str(path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(SAMPLE_RATE)
+        wf.writeframes(samples.tobytes())
+
+
+def generate_mono_m4a_from_wav(wav_path: Path, mono_m4a_path: Path, peak_dbfs: float = -1.0) -> None:
+    """
+    Create a 48 kHz, 1-channel mono AAC 128 kbps M4A normalized to `peak_dbfs`
+    from a stereo 16-bit WAV file. Required for Apple RealityKit / AR Quick Look
+    SpatialAudio with auralMode = "spatial".
+    """
+    with wave.open(str(wav_path), "rb") as wf:
+        n_channels = wf.getnchannels()
+        sr = wf.getframerate()
+        n_frames = wf.getnframes()
+        raw = wf.readframes(n_frames)
+    if sr != SAMPLE_RATE:
+        raise ValueError(f"Expected {SAMPLE_RATE} Hz WAV, got {sr} Hz")
+
+    data = np.frombuffer(raw, dtype=np.int16).astype(np.float64) / 32768.0
+    if n_channels == 2:
+        mono = 0.5 * (data[0::2] + data[1::2])
+    else:
+        mono = data
+
+    # Normalize to exact target peak (-1.0 dBFS = 0.89125)
+    target_peak = 10.0 ** (peak_dbfs / 20.0)
+    peak = float(np.max(np.abs(mono)))
+    if peak > 0.0:
+        mono = mono * (target_peak / peak)
+
+    rms = math.sqrt(float(np.mean(mono ** 2)))
+    rms_db = 20.0 * math.log10(max(rms, 1e-9))
+    peak_db = 20.0 * math.log10(max(float(np.max(np.abs(mono))), 1e-9))
+
+    mono_m4a_path.parent.mkdir(parents=True, exist_ok=True)
+    afconvert = shutil.which("afconvert") or "/usr/bin/afconvert"
+    ffmpeg = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
+
+    with tempfile.TemporaryDirectory(prefix="mono_audio_") as tmp:
+        mono_wav = Path(tmp) / "christmas_loop_mono.wav"
+        write_mono_wav(mono_wav, mono)
+
+        if os.path.exists(afconvert):
+            subprocess.run(
+                [
+                    afconvert, "-f", "m4af", "-d", "aac",
+                    "-c", "1", "-b", "128000", "-q", "127",
+                    str(mono_wav), str(mono_m4a_path),
+                ],
+                check=True,
+            )
+        else:
+            subprocess.run(
+                [
+                    ffmpeg, "-y", "-loglevel", "error",
+                    "-i", str(mono_wav),
+                    "-codec:a", "aac", "-b:a", "128k",
+                    "-ar", str(SAMPLE_RATE), "-ac", "1",
+                    str(mono_m4a_path),
+                ],
+                check=True,
+            )
+
+    print(
+        f"Wrote {mono_m4a_path} ({mono_m4a_path.stat().st_size / 1e3:.1f} KB, "
+        f"mono 48kHz 128kbps, peak={peak_db:.2f} dBFS, RMS={rms_db:.2f} dBFS)"
+    )
+
+
+def render_shake_sfx(dur_sec: float = 1.25) -> np.ndarray:
+    """
+    Synthesize a charming ~1.25s stereo snow-globe shake + delicate sleigh-bell
+    and crystalline shimmer sound effect.
+    """
+    rng = np.random.default_rng(20271225)
+    n = int(round(dur_sec * SAMPLE_RATE))
+    t = np.arange(n, dtype=np.float64) / SAMPLE_RATE
+    mix = np.zeros((2, n), dtype=np.float64)
+
+    def add_slice(start_sec: float, sig_l: np.ndarray, sig_r: np.ndarray) -> None:
+        s = int(round(start_sec * SAMPLE_RATE))
+        if s >= n:
+            return
+        end = min(n, s + len(sig_l))
+        length = end - s
+        if length > 0:
+            mix[0, s:end] += sig_l[:length]
+            mix[1, s:end] += sig_r[:length]
+
+    # 1. Liquid-in-glass snow-globe swish (two tactile shake pulses + settling swirl)
+    freqs = np.fft.rfftfreq(n, d=1.0 / SAMPLE_RATE)
+    white_l = rng.standard_normal(n)
+    white_r = rng.standard_normal(n)
+    # Band-pass water/glass swirl noise (320 Hz - 1900 Hz, silky slope)
+    bp = ((freqs / 420.0) ** 2 / (1.0 + (freqs / 420.0) ** 2)) / (1.0 + (freqs / 1650.0) ** 2)
+    swirl_l = np.fft.irfft(np.fft.rfft(white_l) * bp, n=n)
+    swirl_r = np.fft.irfft(np.fft.rfft(white_r) * bp, n=n)
+    swirl_l /= max(float(np.max(np.abs(swirl_l))), 1e-9)
+    swirl_r /= max(float(np.max(np.abs(swirl_r))), 1e-9)
+
+    # Two distinct shake strokes (0.08s and 0.28s) + soft swirling tail (0.55s)
+    env_swish = (
+        0.55 * np.exp(-0.5 * ((t - 0.09) / 0.055) ** 2)
+        + 0.72 * np.exp(-0.5 * ((t - 0.27) / 0.075) ** 2)
+        + 0.34 * np.exp(-0.5 * ((t - 0.50) / 0.17) ** 2)
+    )
+    # Gentle left-to-right stereo slosh motion
+    pan_slosh = 0.45 * np.sin(2.0 * math.pi * 2.8 * t)
+    mix[0] += swirl_l * env_swish * (0.5 - 0.35 * pan_slosh) * 0.26
+    mix[1] += swirl_r * env_swish * (0.5 + 0.35 * pan_slosh) * 0.26
+
+    # 2. Subtle glass dome crystal resonance ping on onset
+    glass_t = np.arange(int(0.35 * SAMPLE_RATE), dtype=np.float64) / SAMPLE_RATE
+    glass_att = np.minimum(glass_t / 0.005, 1.0)
+    glass_sig = (
+        0.55 * np.sin(2.0 * math.pi * 1980.0 * glass_t) * np.exp(-16.0 * glass_t)
+        + 0.35 * np.sin(2.0 * math.pi * 3190.0 * glass_t) * np.exp(-22.0 * glass_t)
+    ) * glass_att * 0.09
+    gl, gr = spatial_pan(glass_sig, -0.15)
+    add_slice(0.03, gl, gr)
+
+    # 3. Delicate sleigh-bell jingles on the shake strokes
+    bell_hits = [
+        (0.05, 0.78, -0.45),
+        (0.16, 0.55, +0.25),
+        (0.25, 0.92, +0.48),
+        (0.37, 0.62, -0.30),
+        (0.50, 0.36, +0.18),
+    ]
+    for onset, vel, pan in bell_hits:
+        bell = synth_sleigh_bell(vel=vel * 1.45, rng=rng)
+        bl, br = spatial_pan(bell, pan)
+        add_slice(onset, bl, br)
+
+    # 4. Enchanting F-major crystalline music-box / fairy-dust cascade
+    sparkle_notes = [
+        (0.14, "F6", 0.38, -0.40),
+        (0.22, "A6", 0.44, +0.35),
+        (0.30, "C7", 0.50, -0.25),
+        (0.39, "D7", 0.42, +0.42),
+        (0.48, "F7", 0.46, -0.15),
+        (0.60, "C7", 0.30, +0.22),
+    ]
+    for onset, note_name, vel, pan in sparkle_notes:
+        freq = midi_to_freq(note_to_midi(note_name))
+        sp_dur = 0.55
+        sp_n = int(sp_dur * SAMPLE_RATE)
+        st = np.arange(sp_n, dtype=np.float64) / SAMPLE_RATE
+        sp_att = np.minimum(st / 0.003, 1.0)
+        sp = (
+            1.00 * np.sin(2.0 * math.pi * freq * st) * np.exp(-6.5 * st)
+            + 0.25 * np.sin(2.0 * math.pi * (2.0 * freq) * st) * np.exp(-12.0 * st)
+            + 0.10 * np.sin(2.0 * math.pi * (2.756 * freq) * st) * np.exp(-18.0 * st)
+        ) * sp_att * vel * 0.22
+        sl, sr = spatial_pan(sp, pan)
+        add_slice(onset, sl, sr)
+
+    # 5. Clean fade-in (5ms) and smooth fade-out (last 180ms)
+    fade_in = int(0.005 * SAMPLE_RATE)
+    fade_out = int(0.180 * SAMPLE_RATE)
+    mix[:, :fade_in] *= np.linspace(0.0, 1.0, fade_in)
+    mix[:, -fade_out:] *= 0.5 + 0.5 * np.cos(math.pi * np.linspace(0.0, 1.0, fade_out))
+
+    # Normalize to -1.5 dBFS (0.841)
+    peak = float(np.max(np.abs(mix)))
+    if peak > 0.0:
+        mix *= 0.841 / peak
+
+    return mix
+
+
+def generate_shake_sfx_mp3(mp3_path: Path) -> None:
+    """Synthesize and encode web/assets/shake_sfx.mp3 (48 kHz stereo, 192 kbps)."""
+    sfx = render_shake_sfx(dur_sec=1.25)
+    mp3_path.parent.mkdir(parents=True, exist_ok=True)
+    ffmpeg = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
+
+    with tempfile.TemporaryDirectory(prefix="shake_sfx_") as tmp:
+        sfx_wav = Path(tmp) / "shake_sfx.wav"
+        write_wav(sfx_wav, sfx)
+        subprocess.run(
+            [
+                ffmpeg, "-y", "-loglevel", "error",
+                "-i", str(sfx_wav),
+                "-codec:a", "libmp3lame", "-b:a", "192k",
+                "-ar", str(SAMPLE_RATE), "-ac", "2",
+                str(mp3_path),
+            ],
+            check=True,
+        )
+
+    peak_db = 20.0 * math.log10(max(float(np.max(np.abs(sfx))), 1e-9))
+    print(f"Wrote {mp3_path} ({mp3_path.stat().st_size / 1e3:.1f} KB, 1.25s stereo, peak={peak_db:.2f} dBFS)")
+
+
 def main() -> None:
     repo_root = Path(__file__).resolve().parent.parent
     wav_path = repo_root / "audio" / "christmas_loop.wav"
     m4a_audio_path = repo_root / "audio" / "christmas_loop.m4a"
+    m4a_mono_path = repo_root / "audio" / "christmas_loop_mono.m4a"
     m4a_web_path = repo_root / "web" / "assets" / "christmas_loop.m4a"
     mp3_web_path = repo_root / "web" / "assets" / "christmas_loop.mp3"
+    shake_mp3_path = repo_root / "web" / "assets" / "shake_sfx.mp3"
 
-    print(f"Synthesizing {DURATION:.1f}s stereo spatial Christmas loop at {SAMPLE_RATE} Hz...")
-    stereo = render_audio()
+    fast_mode = "--mono-and-sfx-only" in sys.argv and wav_path.exists()
 
-    # Check loop boundary continuity
-    diff_l = abs(float(stereo[0, 0] - stereo[0, -1]))
-    diff_r = abs(float(stereo[1, 0] - stereo[1, -1]))
-    rms = math.sqrt(float(np.mean(stereo ** 2)))
-    rms_db = 20.0 * math.log10(max(rms, 1e-9))
-    peak_db = 20.0 * math.log10(max(float(np.max(np.abs(stereo))), 1e-9))
+    if not fast_mode:
+        print(f"Synthesizing {DURATION:.1f}s stereo spatial Christmas loop at {SAMPLE_RATE} Hz...")
+        stereo = render_audio()
 
-    write_wav(wav_path, stereo)
-    print(f"Wrote {wav_path} ({wav_path.stat().st_size / 1e6:.2f} MB)")
-    print(f"Stats: peak={peak_db:.2f} dBFS, RMS={rms_db:.2f} dBFS, loop_seam_diff=({diff_l:.5f}, {diff_r:.5f})")
+        # Check loop boundary continuity
+        diff_l = abs(float(stereo[0, 0] - stereo[0, -1]))
+        diff_r = abs(float(stereo[1, 0] - stereo[1, -1]))
+        rms = math.sqrt(float(np.mean(stereo ** 2)))
+        rms_db = 20.0 * math.log10(max(rms, 1e-9))
+        peak_db = 20.0 * math.log10(max(float(np.max(np.abs(stereo))), 1e-9))
 
-    mp3_web_path.parent.mkdir(parents=True, exist_ok=True)
+        write_wav(wav_path, stereo)
+        print(f"Wrote {wav_path} ({wav_path.stat().st_size / 1e6:.2f} MB)")
+        print(f"Stats: peak={peak_db:.2f} dBFS, RMS={rms_db:.2f} dBFS, loop_seam_diff=({diff_l:.5f}, {diff_r:.5f})")
 
-    # Encode MP3 (192 kbps) via ffmpeg
-    ffmpeg = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
-    subprocess.run(
-        [
-            ffmpeg, "-y", "-loglevel", "error",
-            "-i", str(wav_path),
-            "-codec:a", "libmp3lame", "-b:a", "192k",
-            "-ar", str(SAMPLE_RATE), "-ac", "2",
-            str(mp3_web_path),
-        ],
-        check=True,
-    )
-    print(f"Wrote {mp3_web_path} ({mp3_web_path.stat().st_size / 1e3:.1f} KB)")
+        mp3_web_path.parent.mkdir(parents=True, exist_ok=True)
 
-    # Encode M4A (AAC 192 kbps) via macOS afconvert (Apple AAC encoder, ideal for AR Quick Look)
-    afconvert = shutil.which("afconvert") or "/usr/bin/afconvert"
-    if os.path.exists(afconvert):
-        subprocess.run(
-            [
-                afconvert, "-f", "m4af", "-d", "aac",
-                "-b", "192000", "-q", "127",
-                str(wav_path), str(m4a_audio_path),
-            ],
-            check=True,
-        )
-    else:
+        # Encode MP3 (192 kbps) via ffmpeg
+        ffmpeg = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
         subprocess.run(
             [
                 ffmpeg, "-y", "-loglevel", "error",
                 "-i", str(wav_path),
-                "-codec:a", "aac", "-b:a", "192k",
+                "-codec:a", "libmp3lame", "-b:a", "192k",
                 "-ar", str(SAMPLE_RATE), "-ac", "2",
-                str(m4a_audio_path),
+                str(mp3_web_path),
             ],
             check=True,
         )
-    shutil.copy2(m4a_audio_path, m4a_web_path)
-    print(f"Wrote {m4a_audio_path} & {m4a_web_path} ({m4a_audio_path.stat().st_size / 1e3:.1f} KB)")
+        print(f"Wrote {mp3_web_path} ({mp3_web_path.stat().st_size / 1e3:.1f} KB)")
+
+        # Encode stereo M4A (AAC 192 kbps) via macOS afconvert
+        afconvert = shutil.which("afconvert") or "/usr/bin/afconvert"
+        if os.path.exists(afconvert):
+            subprocess.run(
+                [
+                    afconvert, "-f", "m4af", "-d", "aac",
+                    "-b", "192000", "-q", "127",
+                    str(wav_path), str(m4a_audio_path),
+                ],
+                check=True,
+            )
+        else:
+            subprocess.run(
+                [
+                    ffmpeg, "-y", "-loglevel", "error",
+                    "-i", str(wav_path),
+                    "-codec:a", "aac", "-b:a", "192k",
+                    "-ar", str(SAMPLE_RATE), "-ac", "2",
+                    str(m4a_audio_path),
+                ],
+                check=True,
+            )
+        shutil.copy2(m4a_audio_path, m4a_web_path)
+        print(f"Wrote {m4a_audio_path} & {m4a_web_path} ({m4a_audio_path.stat().st_size / 1e3:.1f} KB)")
+
+    # Generate mono 48 kHz 128 kbps AAC (-1.0 dBFS peak) for Apple USDZ SpatialAudio
+    generate_mono_m4a_from_wav(wav_path, m4a_mono_path, peak_dbfs=-1.0)
+
+    # Generate snow-globe shake + sleigh-bell shimmer SFX
+    generate_shake_sfx_mp3(shake_mp3_path)
 
 
 if __name__ == "__main__":

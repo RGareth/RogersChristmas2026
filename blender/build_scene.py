@@ -501,6 +501,7 @@ def build_neues_rathaus(mats: dict, col: bpy.types.Collection):
     xform = Matrix.Translation((root_x, root_y, root_z)) @ Matrix.Rotation(rot_z, 4, "Z")
 
     bm_stone = bmesh.new()
+    bm_arch = bmesh.new()
     bm_slate = bmesh.new()
     bm_snow = bmesh.new()
     bm_copper = bmesh.new()
@@ -511,6 +512,19 @@ def build_neues_rathaus(mats: dict, col: bpy.types.Collection):
     # Main Neo-Gothic facade wings
     fw, fd, fh = 0.056, 0.016, 0.030
     _add_box_to_bm(bm_stone, (0.0, 0.0, fh * 0.5), (fw, fd, fh))
+
+    # Dark recessed Neo-Gothic ground-floor arcade arches & pointed window reveals
+    for ax in (-0.023, -0.017, -0.011, 0.011, 0.017, 0.023):
+        _add_box_to_bm(bm_arch, (ax, -fd * 0.502, 0.0042), (0.0038, 0.0009, 0.0076))
+        _add_gable_roof_to_bm(bm_arch, (ax, -fd * 0.502, 0.0080), 0.0038, 0.0009, 0.0022)
+    # Recessed gothic frames behind upper facade windows
+    for wx in (-0.022, -0.013, 0.013, 0.022):
+        for wz in (0.015, 0.023):
+            _add_box_to_bm(bm_arch, (wx, -fd * 0.503, wz), (0.0042, 0.0007, 0.0058))
+            _add_gable_roof_to_bm(bm_arch, (wx, -fd * 0.503, wz + 0.0029), 0.0042, 0.0007, 0.0018)
+    # Central recessed Gothic tower portal arch
+    _add_box_to_bm(bm_arch, (0.0, -0.001 - 0.0115 * 0.505, 0.0055), (0.0054, 0.0010, 0.0098))
+    _add_gable_roof_to_bm(bm_arch, (0.0, -0.001 - 0.0115 * 0.505, 0.0104), 0.0054, 0.0010, 0.0032)
 
     # Projecting side gables & Neo-Gothic piers along front (-Y)
     for gx in (-0.022, 0.022):
@@ -547,28 +561,37 @@ def build_neues_rathaus(mats: dict, col: bpy.types.Collection):
     _add_gable_roof_to_bm(bm_stone, (0.0, -tw * 0.62, 0.0425), 0.0092, 0.0052, 0.0055)
     _add_gable_roof_to_bm(bm_snow, (0.0, -tw * 0.62, 0.0432), 0.0094, 0.0054, 0.0055)
 
-    # Illuminated circular clock faces on all 4 sides of tower
+    # Illuminated circular clock faces on all 4 sides of tower with proper planar dial UVs
     clock_z = 0.056
+    clock_r = 0.0032
+    uv_clock = bm_clock.loops.layers.uv.verify()
     for ang in (0.0, math.pi * 0.5, math.pi, math.pi * 1.5):
-        cx = math.sin(ang) * (tw * 0.51)
-        cy = -0.001 - math.cos(ang) * (tw * 0.51)
-        _add_cylinder_to_bm(
-            bm_clock,
-            (cx, cy, clock_z),
-            0.0030,
-            0.0030,
-            0.0008,
-            segments=16,
-            rot=(math.pi * 0.5, 0.0, ang),
-        )
-        # Brass clock rim
+        cx = math.sin(ang) * (tw * 0.515)
+        cy = -0.001 - math.cos(ang) * (tw * 0.515)
+        # Create a clean circular dial disk facing outward with exact [0..1] planar UVs
+        segs = 20
+        rot_m = Matrix.Translation((cx, cy, clock_z)) @ Matrix.Rotation(ang, 4, "Z")
+        center_v = bm_clock.verts.new(rot_m @ Vector((0.0, -0.0004, 0.0)))
+        rim_vs = []
+        for si in range(segs):
+            th = (2.0 * math.pi * si) / segs
+            rim_vs.append(bm_clock.verts.new(rot_m @ Vector((clock_r * math.cos(th), -0.0004, clock_r * math.sin(th)))))
+        for si in range(segs):
+            sj = (si + 1) % segs
+            f = bm_clock.faces.new((center_v, rim_vs[sj], rim_vs[si]))
+            th_i = (2.0 * math.pi * si) / segs
+            th_j = (2.0 * math.pi * sj) / segs
+            f.loops[0][uv_clock].uv = (0.5, 0.5)
+            f.loops[1][uv_clock].uv = (0.5 + 0.49 * math.cos(th_j), 0.5 + 0.49 * math.sin(th_j))
+            f.loops[2][uv_clock].uv = (0.5 + 0.49 * math.cos(th_i), 0.5 + 0.49 * math.sin(th_i))
+        # Brass clock rim bezel
         _add_cylinder_to_bm(
             bm_gold,
             (cx, cy, clock_z),
-            0.0034,
-            0.0034,
-            0.0005,
-            segments=16,
+            0.0036,
+            0.0036,
+            0.0006,
+            segments=20,
             rot=(math.pi * 0.5, 0.0, ang),
         )
 
@@ -582,15 +605,25 @@ def build_neues_rathaus(mats: dict, col: bpy.types.Collection):
     _add_cylinder_to_bm(bm_copper, (0.0, -0.001, th + 0.013), 0.0046, 0.0006, 0.025, segments=8)
     _add_cylinder_to_bm(bm_gold, (0.0, -0.001, th + 0.027), 0.0010, 0.0003, 0.004, segments=8)
 
-    for bm in (bm_stone, bm_slate, bm_snow, bm_copper, bm_win, bm_clock, bm_gold):
+    for bm in (bm_stone, bm_arch, bm_slate, bm_snow, bm_copper, bm_win, bm_clock, bm_gold):
         bmesh.ops.transform(bm, matrix=xform, verts=bm.verts)
 
     _create_mesh_obj("Rathaus_Limestone", bm_stone, mats["limestone"], col, smooth=False, uv_scale=30.0)
+    _create_mesh_obj("Rathaus_GothicArches", bm_arch, mats["gothic_arch_dark"], col, smooth=False)
     _create_mesh_obj("Rathaus_SlateRoof", bm_slate, mats["slate_roof"], col, smooth=False)
     _create_mesh_obj("Rathaus_RoofSnow", bm_snow, mats["snow"], col, smooth=False, uv_scale=25.0)
     _create_mesh_obj("Rathaus_CopperSpire", bm_copper, mats["copper_patina"], col, smooth=False, uv_scale=30.0)
     _create_mesh_obj("Rathaus_Windows", bm_win, mats["window_glow"], col, smooth=False)
-    _create_mesh_obj("Rathaus_ClockFaces", bm_clock, mats["clock_face"], col, smooth=False)
+
+    # Create clock faces mesh preserving our exact circular dial UVs!
+    bmesh.ops.recalc_face_normals(bm_clock, faces=bm_clock.faces)
+    clock_mesh = bpy.data.meshes.new("Rathaus_ClockFaces")
+    bm_clock.to_mesh(clock_mesh)
+    bm_clock.free()
+    clock_obj = bpy.data.objects.new("Rathaus_ClockFaces", clock_mesh)
+    clock_obj.data.materials.append(mats["clock_face"])
+    col.objects.link(clock_obj)
+
     _create_mesh_obj("Rathaus_GoldDetails", bm_gold, mats["gold_bright"], col, smooth=False)
 
 
@@ -647,6 +680,7 @@ def build_christmas_tree(mats: dict, col: bpy.types.Collection):
     bm_snow = bmesh.new()
     bm_lights = bmesh.new()
     bm_red = bmesh.new()
+    bm_gold_orb = bmesh.new()
 
     tiers = [
         (0.008, 0.0135, 0.0110),
@@ -661,8 +695,8 @@ def build_christmas_tree(mats: dict, col: bpy.types.Collection):
         # Snow dusting cap on each branch tier
         _add_cylinder_to_bm(bm_snow, (tx, ty, tz + z_off + h * 0.62), rad * 0.94, rad * 0.16, h * 0.36, segments=14)
 
-        # Warm glowing fairy lights + ruby ornaments around tier rim
-        count = max(4, 10 - idx)
+        # Warm glowing fairy lights + ruby red & metallic gold baubles around tier rim
+        count = max(5, 12 - idx)
         for i in range(count):
             ang = (2.0 * math.pi * i) / count + idx * 0.55
             r_orb = rad * 0.88
@@ -670,7 +704,9 @@ def build_christmas_tree(mats: dict, col: bpy.types.Collection):
             oy = ty + r_orb * math.sin(ang)
             oz = tz + z_off + 0.0016 + rng.uniform(-0.0008, 0.0012)
             if i % 3 == 0:
-                bmesh.ops.create_icosphere(bm_red, subdivisions=1, radius=0.0011, matrix=Matrix.Translation((ox, oy, oz)))
+                bmesh.ops.create_icosphere(bm_red, subdivisions=1, radius=0.00115, matrix=Matrix.Translation((ox, oy, oz)))
+            elif i % 3 == 1:
+                bmesh.ops.create_icosphere(bm_gold_orb, subdivisions=1, radius=0.00110, matrix=Matrix.Translation((ox, oy, oz)))
             else:
                 bmesh.ops.create_icosphere(bm_lights, subdivisions=1, radius=0.00085, matrix=Matrix.Translation((ox, oy, oz)))
 
@@ -682,6 +718,7 @@ def build_christmas_tree(mats: dict, col: bpy.types.Collection):
     _create_mesh_obj("ChristmasTree_SnowDust", bm_snow, mats["snow"], col, smooth=True)
     _create_mesh_obj("ChristmasTree_FairyLights", bm_lights, mats["fairy_light"], col, smooth=True)
     _create_mesh_obj("ChristmasTree_OrnamentsRed", bm_red, mats["ornament_red"], col, smooth=True)
+    _create_mesh_obj("ChristmasTree_OrnamentsGold", bm_gold_orb, mats["ornament_gold"], col, smooth=True)
 
 
 # ---------------------------------------------------------------------------
@@ -716,11 +753,15 @@ def build_christkindlmarkt(mats: dict, col: bpy.types.Collection):
         add_local_box(bm_timber, (0.0058, 0.0, 0.0072), (0.0014, 0.0085, 0.0080))
         # Red festive awning overhang in front
         add_local_box(bm_awning, (0.0, -0.0048, 0.0108), (0.0136, 0.0032, 0.0012))
-        # Warm glowing stall interior & fairy-light strip under eaves
+        # Warm glowing stall interior, hanging corner lanterns & fairy-light strip under eaves
         add_local_box(bm_glow, (0.0, 0.0015, 0.0082), (0.0102, 0.0035, 0.0036))
         for lx in (-0.0052, -0.0026, 0.0, 0.0026, 0.0052):
             pos = m @ Vector((lx, -0.0052, 0.0102))
             bmesh.ops.create_icosphere(bm_glow, subdivisions=1, radius=0.00055, matrix=Matrix.Translation(pos))
+        # Hanging warm glowing market lanterns at front left & right corners
+        for lx in (-0.0062, 0.0062):
+            pos = m @ Vector((lx, -0.0056, 0.0088))
+            bmesh.ops.create_icosphere(bm_glow, subdivisions=1, radius=0.00095, matrix=Matrix.Translation(pos))
 
         # Snow-laden pitched gable roof
         bm_tmp = bmesh.new()
@@ -732,9 +773,9 @@ def build_christkindlmarkt(mats: dict, col: bpy.types.Collection):
             bm_snow.faces.new([vmap[v] for v in f.verts])
         bm_tmp.free()
 
-    _create_mesh_obj("Christkindlmarkt_Timber", bm_timber, mats["timber"], col, smooth=False)
-    _create_mesh_obj("Christkindlmarkt_Awnings", bm_awning, mats["awning_red"], col, smooth=False)
-    _create_mesh_obj("Christkindlmarkt_SnowRoofs", bm_snow, mats["snow"], col, smooth=False)
+    _create_mesh_obj("Christkindlmarkt_Timber", bm_timber, mats["timber"], col, smooth=False, uv_scale=45.0)
+    _create_mesh_obj("Christkindlmarkt_Awnings", bm_awning, mats["awning_striped"], col, smooth=False, uv_scale=75.0)
+    _create_mesh_obj("Christkindlmarkt_SnowRoofs", bm_snow, mats["snow"], col, smooth=False, uv_scale=25.0)
     _create_mesh_obj("Christkindlmarkt_Lights", bm_glow, mats["fairy_light"], col, smooth=True)
 
     # 4 Wrought-Iron Munich Street Lamps around Marienplatz
@@ -910,11 +951,12 @@ def build_gift_box(mats: dict, col: bpy.types.Collection) -> dict:
     bm_lid = bmesh.new()
     # Top slab
     _add_box_to_bm(bm_lid, (0.0, 0.0, lid_h - 0.003), (lid_w, lid_w, 0.006))
-    # 4 lid skirts
-    _add_box_to_bm(bm_lid, (0.0, -lid_w * 0.5 + 0.002, lid_h * 0.5), (lid_w, 0.004, lid_h))
-    _add_box_to_bm(bm_lid, (0.0,  lid_w * 0.5 - 0.002, lid_h * 0.5), (lid_w, 0.004, lid_h))
-    _add_box_to_bm(bm_lid, (-lid_w * 0.5 + 0.002, 0.0, lid_h * 0.5), (0.004, lid_w, lid_h))
-    _add_box_to_bm(bm_lid, ( lid_w * 0.5 - 0.002, 0.0, lid_h * 0.5), (0.004, lid_w, lid_h))
+    # 4 lid skirts (stop cleanly beneath top slab so zero coplanar Z-fighting!)
+    skirt_h = lid_h - 0.006
+    _add_box_to_bm(bm_lid, (0.0, -lid_w * 0.5 + 0.002, skirt_h * 0.5), (lid_w, 0.004, skirt_h))
+    _add_box_to_bm(bm_lid, (0.0,  lid_w * 0.5 - 0.002, skirt_h * 0.5), (lid_w, 0.004, skirt_h))
+    _add_box_to_bm(bm_lid, (-lid_w * 0.5 + 0.002, 0.0, skirt_h * 0.5), (0.004, lid_w - 0.008, skirt_h))
+    _add_box_to_bm(bm_lid, ( lid_w * 0.5 - 0.002, 0.0, skirt_h * 0.5), (0.004, lid_w - 0.008, skirt_h))
     lid_obj = _create_mesh_obj("GiftBox_Lid", bm_lid, mats["gift_paper"], col, smooth=False, uv_scale=6.0, location=(0.0, 0.0, lid_z))
     parts["lid"] = lid_obj
 
@@ -987,16 +1029,16 @@ def setup_studio_render_rig(col: bpy.types.Collection):
     """Set up warm festive lighting, world environment, and hero camera for Cycles poster."""
     scene = bpy.context.scene
 
-    # Deep Bavarian winter midnight-blue studio world with subtle warm horizon
-    world = bpy.data.worlds.new("MunichWinterNight")
+    # Warm Münchner Christkindlmarkt twilight studio world (deep roasted-chestnut / mulled-wine warmth)
+    world = bpy.data.worlds.new("MunichChristkindlmarktNight")
     scene.world = world
     world.use_nodes = True
     nt = world.node_tree
     nt.nodes.clear()
     out = nt.nodes.new("ShaderNodeOutputWorld")
     bg = nt.nodes.new("ShaderNodeBackground")
-    bg.inputs["Color"].default_value = (0.018, 0.026, 0.055, 1.0)
-    bg.inputs["Strength"].default_value = 0.75
+    bg.inputs["Color"].default_value = (0.042, 0.018, 0.015, 1.0)
+    bg.inputs["Strength"].default_value = 0.85
     nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
 
     # Helper to add circular studio area lights (clean curved reflections on glass dome)
@@ -1013,18 +1055,18 @@ def setup_studio_render_rig(col: bpy.types.Collection):
         col.objects.link(lobj)
         return lobj
 
-    # Warm golden key light (upper front-left) — crisp crescent highlight on upper-left glass edge
-    add_area_light("Studio_KeyLight", (-0.52, -0.34, 0.56), (0.0, 0.0, 0.11), 28.0, (1.0, 0.90, 0.74), 0.22)
+    # Warm golden key light (upper front-left) — balanced so baked shadows & warm pools shine
+    add_area_light("Studio_KeyLight", (-0.52, -0.34, 0.56), (0.0, 0.0, 0.11), 16.0, (1.0, 0.88, 0.70), 0.24)
     # Cool winter-moonlight rim light (upper back-right) — outlines snow dome & onion domes
-    add_area_light("Studio_RimLight", (0.50, 0.42, 0.48), (0.0, 0.0, 0.11), 22.0, (0.62, 0.80, 1.0), 0.24)
+    add_area_light("Studio_RimLight", (0.50, 0.42, 0.48), (0.0, 0.0, 0.11), 18.0, (0.62, 0.80, 1.0), 0.24)
     # Soft warm fill light (front-right low) — illuminates walnut base & MÜNCHEN nameplate without glass glare
-    fill_obj = add_area_light("Studio_FillLight", (0.36, -0.44, 0.14), (0.0, 0.0, 0.04), 9.0, (1.0, 0.86, 0.68), 0.30)
+    fill_obj = add_area_light("Studio_FillLight", (0.36, -0.44, 0.14), (0.0, 0.0, 0.04), 7.5, (1.0, 0.84, 0.64), 0.32)
     fill_obj.visible_glossy = False
 
     # Interior warm cozy point light hovering above Marienplatz inside the globe
     pdata = bpy.data.lights.new(name="Studio_PlazaWarmGlow", type="POINT")
-    pdata.energy = 0.45
-    pdata.color = (1.0, 0.76, 0.38)
+    pdata.energy = 0.18
+    pdata.color = (1.0, 0.70, 0.28)
     pdata.shadow_soft_size = 0.016
     pobj = bpy.data.objects.new(name="Studio_PlazaWarmGlow", object_data=pdata)
     pobj.location = (0.0, -0.012, 0.088)
@@ -1063,7 +1105,7 @@ def build_complete_scene() -> dict:
     build_christkindlmarkt(mats, col_diorama)
     build_glass_dome(mats, col_globe)
 
-    snowflakes = build_snowflakes(mats, col_snow, count=200)
+    snowflakes = build_snowflakes(mats, col_snow, count=220)
     gift_parts = build_gift_box(mats, col_gift)
     setup_studio_render_rig(col_studio)
 

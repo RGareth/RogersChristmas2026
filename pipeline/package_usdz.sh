@@ -5,11 +5,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 RAW_USDZ="${1:-${REPO_ROOT}/web/assets/munich-snowglobe-raw.usdz}"
-AUDIO_M4A="${REPO_ROOT}/audio/christmas_loop.m4a"
+AUDIO_M4A="${REPO_ROOT}/audio/christmas_loop_mono.m4a"
 OUT_USDZ="${2:-${REPO_ROOT}/web/assets/munich-snowglobe.usdz}"
 
 if [[ "${3:-}" == "--rebuild-audio" || ! -f "${AUDIO_M4A}" ]]; then
-  echo "==> Synthesizing spatial Christmas audio..."
+  echo "==> Synthesizing spatial Christmas audio + mono USDZ track + shake SFX..."
   python3 "${REPO_ROOT}/audio/synthesize_music.py"
 fi
 
@@ -19,10 +19,11 @@ if [[ ! -f "${RAW_USDZ}" ]]; then
   exit 1
 fi
 
-echo "==> Packaging USDZ with SpatialAudio..."
+echo "==> Packaging USDZ with mono SpatialAudio & optical glass override..."
 python3 "${REPO_ROOT}/pipeline/embed_usdz_audio.py" \
   --input "${RAW_USDZ}" \
   --audio "${AUDIO_M4A}" \
+  --gain 0.0 \
   --output "${OUT_USDZ}"
 
 echo "==> Final USDZ contents:"

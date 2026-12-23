@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
-Embeds a SpatialAudio prim (Apple AR Quick Look / UsdMediaSpatialAudio) and
-AAC audio track into a USDZ archive while preserving 64-byte alignment and
-full USDZ compliance.
+Embeds a SpatialAudio prim (Apple AR Quick Look / UsdMediaSpatialAudio),
+mono AAC audio track, and optical glass dome UsdPreviewSurface override into a
+USDZ archive while preserving 64-byte alignment and full USDZ compliance.
 
 Usage:
     python3 pipeline/embed_usdz_audio.py \
         --input web/assets/munich-snowglobe-raw.usdz \
-        --audio audio/christmas_loop.m4a \
+        --audio audio/christmas_loop_mono.m4a \
         --output web/assets/munich-snowglobe.usdz
 """
 
@@ -25,8 +25,11 @@ import zipfile
 from pathlib import Path
 
 
-def parse_stage_metadata(usd_file: Path) -> dict[str, str]:
-    """Extract top-level USD layer metadata from a .usd/.usdc/.usda file using usdcat."""
+def parse_stage_metadata_and_glass_shader(usd_file: Path) -> tuple[dict[str, str], list[str] | None]:
+    """
+    Extract top-level USD layer metadata and dynamically locate the exact
+    UsdPreviewSurface shader prim path for Mat_GlassDome using usdcat.
+    """
     usdcat = shutil.which("usdcat") or "/usr/bin/usdcat"
     res = subprocess.run(
         [usdcat, str(usd_file)],
@@ -34,27 +37,68 @@ def parse_stage_metadata(usd_file: Path) -> dict[str, str]:
         text=True,
         check=True,
     )
-    # Grab only the top header block `(...)` before the first prim definition
-    header_match = re.search(r"#usda\s+1\.0\s*\((.*?)\)\s*(?:\n|$)", res.stdout[:16384], re.DOTALL)
-    meta: dict[str, str] = {}
-    if not header_match:
-        return meta
+    text = res.stdout
 
-    header = header_match.group(1)
-    keys = (
-        "defaultPrim",
-        "upAxis",
-        "metersPerUnit",
-        "startTimeCode",
-        "endTimeCode",
-        "timeCodesPerSecond",
-        "framesPerSecond",
+    # Grab only the top header block `(...)` before the first prim definition
+    header_match = re.search(r"#usda\s+1\.0\s*\((.*?)\)\s*(?:\n|$)", text[:16384], re.DOTALL)
+    meta: dict[str, str] = {}
+    if header_match:
+        header = header_match.group(1)
+        keys = (
+            "defaultPrim",
+            "upAxis",
+            "metersPerUnit",
+            "startTimeCode",
+            "endTimeCode",
+            "timeCodesPerSecond",
+            "framesPerSecond",
+        )
+        for key in keys:
+            m = re.search(rf"^\s*{key}\s*=\s*(.+?)\s*$", header, re.MULTILINE)
+            if m:
+                meta[key] = m.group(1).strip()
+
+    # Dynamically discover the exact Mat_GlassDome surface shader path, e.g.:
+    #   token outputs:surface.connect = </root/_materials/Mat_GlassDome/Principled_BSDF.outputs:surface>
+    glass_shader_path: list[str] | None = None
+    m_conn = re.search(
+        r"outputs:surface\.connect\s*=\s*</([^>\s]*Mat_GlassDome/[^>\s\.]+)\.outputs:surface>",
+        text,
     )
-    for key in keys:
-        m = re.search(rf"^\s*{key}\s*=\s*(.+?)\s*$", header, re.MULTILINE)
-        if m:
-            meta[key] = m.group(1).strip()
-    return meta
+    if m_conn:
+        glass_shader_path = [seg for seg in m_conn.group(1).split("/") if seg]
+    else:
+        # Fallback: look for Material "Mat_GlassDome" and its child Shader name
+        m_mat = re.search(
+            r'def\s+Material\s+"Mat_GlassDome".*?def\s+Shader\s+"([^"]+)"',
+            text,
+            re.DOTALL,
+        )
+        if m_mat:
+            shader_name = m_mat.group(1)
+            default_prim = meta.get("defaultPrim", "").strip('"')
+            if default_prim:
+                glass_shader_path = [default_prim, "_materials", "Mat_GlassDome", shader_name]
+            else:
+                glass_shader_path = ["_materials", "Mat_GlassDome", shader_name]
+
+    return meta, glass_shader_path
+
+
+def _render_nested_over(path_parts: list[str], inner_lines: list[str], base_indent: int = 0) -> str:
+    """Render nested `over "Name" { ... }` blocks for a prim path."""
+    lines: list[str] = []
+    for idx, part in enumerate(path_parts):
+        pad = " " * (base_indent + idx * 4)
+        lines.append(f'{pad}over "{part}"')
+        lines.append(f"{pad}{{")
+    body_pad = " " * (base_indent + len(path_parts) * 4)
+    for line in inner_lines:
+        lines.append(f"{body_pad}{line}")
+    for idx in range(len(path_parts) - 1, -1, -1):
+        pad = " " * (base_indent + idx * 4)
+        lines.append(f"{pad}}}")
+    return "\n".join(lines)
 
 
 def verify_usdz_alignment(usdz_path: Path, expected_audio_name: str) -> tuple[bool, list[str]]:
@@ -111,8 +155,14 @@ def build_wrapper_usda(
     meta: dict[str, str],
     gain: float,
     pos_meters: tuple[float, float, float],
+    glass_shader_path: list[str] | None = None,
 ) -> str:
-    """Generate the root .usda wrapper layer with subLayers + SpatialAudio prim."""
+    """
+    Generate the root .usda wrapper layer with:
+      - subLayers referencing the raw Blender USD layer
+      - Mat_GlassDome UsdPreviewSurface optical glass override (opacity = 0.14)
+      - SpatialAudio prim configured for Apple AR Quick Look (mono, spatial, startTime = 0)
+    """
     meters_per_unit = 1.0
     if "metersPerUnit" in meta:
         try:
@@ -153,24 +203,51 @@ def build_wrapper_usda(
     header_lines.append("    ]")
     header_block = "\n".join(header_lines)
 
-    audio_prim = f'''    def SpatialAudio "ChristmasMusic"
-    {{
-        uniform token auralMode = "spatial"
-        uniform asset filePath = @./{audio_filename}@
-        double gain = {gain:.3f}
-        uniform token playbackMode = "loopFromStart"
-        double3 xformOp:translate = ({tx:.4f}, {ty:.4f}, {tz:.4f})
-        uniform token[] xformOpOrder = ["xformOp:translate"]
-    }}'''
+    glass_props = [
+        "color3f inputs:diffuseColor = (0.78, 0.88, 0.96)",
+        "float inputs:metallic = 0.0",
+        "float inputs:roughness = 0.03",
+        "float inputs:clearcoat = 1.0",
+        "float inputs:clearcoatRoughness = 0.02",
+        "float inputs:ior = 1.48",
+        "float inputs:opacity = 0.14",
+    ]
+
+    # Note: no `./` prefix on audio_filename for Apple AR Quick Look SpatialAudio compatibility,
+    # gain is in dB (0.0 = unity gain), and startTime = 0 ensures immediate playback.
+    audio_prim_lines = [
+        'def SpatialAudio "ChristmasMusic"',
+        "{",
+        '    uniform token auralMode = "spatial"',
+        f"    uniform asset filePath = @{audio_filename}@",
+        f"    double gain = {gain:.1f}",
+        '    uniform token playbackMode = "loopFromStart"',
+        "    timeCode startTime = 0",
+        f"    double3 xformOp:translate = ({tx:g}, {ty:g}, {tz:g})",
+        '    uniform token[] xformOpOrder = ["xformOp:translate"]',
+        "}",
+    ]
 
     default_prim = meta.get("defaultPrim", "").strip('"')
-    if default_prim:
-        body = f'over "{default_prim}"\n{{\n{audio_prim}\n}}\n'
-    else:
-        # Un-indent by 4 spaces if placed at stage root
-        unindented = "\n".join(line[4:] if line.startswith("    ") else line for line in audio_prim.splitlines())
-        body = unindented + "\n"
+    top_blocks: list[str] = []
 
+    if default_prim:
+        root_children: list[str] = []
+        if glass_shader_path and glass_shader_path[0] == default_prim and len(glass_shader_path) > 1:
+            root_children.append(_render_nested_over(glass_shader_path[1:], glass_props, base_indent=4))
+        elif glass_shader_path:
+            # Glass material is outside defaultPrim; emit at stage root
+            top_blocks.append(_render_nested_over(glass_shader_path, glass_props, base_indent=0))
+
+        audio_indented = "\n".join(f"    {line}" for line in audio_prim_lines)
+        root_children.append(audio_indented)
+        top_blocks.append(f'over "{default_prim}"\n{{\n' + "\n\n".join(root_children) + "\n}")
+    else:
+        if glass_shader_path:
+            top_blocks.append(_render_nested_over(glass_shader_path, glass_props, base_indent=0))
+        top_blocks.append("\n".join(audio_prim_lines))
+
+    body = "\n\n".join(top_blocks) + "\n"
     return f"#usda 1.0\n(\n{header_block}\n)\n\n{body}"
 
 
@@ -178,7 +255,7 @@ def embed_audio_in_usdz(
     input_usdz: Path,
     audio_path: Path,
     output_usdz: Path,
-    gain: float = 0.85,
+    gain: float = 0.0,
     pos_meters: tuple[float, float, float] = (0.0, 0.11, 0.0),
     max_mb: float = 20.0,
 ) -> None:
@@ -215,9 +292,13 @@ def embed_audio_in_usdz(
         raw_root_path = stage_dir / raw_root_rel
         print(f"Extracted raw USDZ root layer: {raw_root_rel}")
 
-        # 2. Parse metadata from raw root layer
-        meta = parse_stage_metadata(raw_root_path)
+        # 2. Parse metadata & Mat_GlassDome shader path from raw root layer
+        meta, glass_shader_path = parse_stage_metadata_and_glass_shader(raw_root_path)
         print(f"Detected stage metadata: {meta}")
+        if glass_shader_path:
+            print(f"Detected Mat_GlassDome shader path: /{'/'.join(glass_shader_path)}")
+        else:
+            print("Warning: Mat_GlassDome shader path not found in raw USD layer")
 
         # 3. Copy audio file into staging dir
         shutil.copy2(audio_path, stage_dir / audio_filename)
@@ -233,17 +314,26 @@ def embed_audio_in_usdz(
             meta=meta,
             gain=gain,
             pos_meters=pos_meters,
+            glass_shader_path=glass_shader_path,
         )
         wrapper_path.write_text(wrapper_usda, encoding="utf-8")
 
-        # 5. Package with usdzip -a (automatic asset dependency resolution + 64-byte alignment)
-        # First try with -c (strict compliance check); if third-party raw USD has a minor compliance
-        # warning, report it clearly and package cleanly without failing on harmless exporter quirks.
+        # 5. Package with explicit file list via usdzip (64-byte aligned, ZIP_STORED)
+        # Passing explicit paths keeps `christmas_loop_mono.m4a` in the USDZ root
+        # with `filePath = @christmas_loop_mono.m4a@` intact (unlike `-a`, which
+        # relocates non-`./` assets into a `0/` subfolder).
         out_abs = output_usdz.resolve()
         if out_abs.exists():
             out_abs.unlink()
 
-        cmd_strict = [usdzip, "-c", "-v", "-a", wrapper_name, str(out_abs)]
+        other_files = sorted(
+            str(p.relative_to(stage_dir))
+            for p in stage_dir.rglob("*")
+            if p.is_file() and str(p.relative_to(stage_dir)) not in {wrapper_name, raw_root_rel, audio_filename}
+        )
+        package_files = [wrapper_name, raw_root_rel, audio_filename, *other_files]
+
+        cmd_strict = [usdzip, "-c", "-v", str(out_abs), *package_files]
         res = subprocess.run(cmd_strict, cwd=stage_dir, capture_output=True, text=True)
         if res.returncode != 0:
             print("Note: usdzip -c reported compliance notes:")
@@ -251,8 +341,8 @@ def embed_audio_in_usdz(
                 print(res.stdout.strip())
             if res.stderr.strip():
                 print(res.stderr.strip())
-            print("Retrying usdzip -v -a without -c...")
-            subprocess.run([usdzip, "-v", "-a", wrapper_name, str(out_abs)], cwd=stage_dir, check=True)
+            print("Retrying usdzip -v without -c...")
+            subprocess.run([usdzip, "-v", str(out_abs), *package_files], cwd=stage_dir, check=True)
         else:
             print("usdzip -c compliance check: PASSED")
             if res.stdout.strip():
@@ -263,20 +353,41 @@ def embed_audio_in_usdz(
     if not ok:
         raise RuntimeError("USDZ validation failed:\n  - " + "\n  - ".join(errors))
 
-    # Verify composed stage with usdcat
-    cat_res = subprocess.run([usdcat, str(output_usdz)], capture_output=True, text=True, check=True)
-    if 'def SpatialAudio "ChristmasMusic"' not in cat_res.stdout:
-        raise RuntimeError("SpatialAudio prim 'ChristmasMusic' missing from packaged USDZ root layer")
+    # Verify root layer & composed stage with usdcat
+    root_res = subprocess.run([usdcat, str(output_usdz)], capture_output=True, text=True, check=True)
+    if f"@{audio_filename}@" not in root_res.stdout:
+        raise RuntimeError(f"SpatialAudio filePath @{audio_filename}@ missing from root USDZ layer")
+
+    cat_res = subprocess.run([usdcat, "--flatten", str(output_usdz)], capture_output=True, text=True, check=True)
+    flat_usd = cat_res.stdout
+    if 'def SpatialAudio "ChristmasMusic"' not in flat_usd:
+        raise RuntimeError("SpatialAudio prim 'ChristmasMusic' missing from composed USDZ stage")
+    if f"[{audio_filename}]@" not in flat_usd and f"@{audio_filename}@" not in flat_usd:
+        raise RuntimeError(f"SpatialAudio asset '{audio_filename}' did not resolve in composed USDZ stage")
+
+    # Verify composed Mat_GlassDome opacity override == 0.14
+    m_glass = re.search(
+        r'def\s+Material\s+"Mat_GlassDome".*?float\s+inputs:opacity\s*=\s*([0-9.eE+-]+)',
+        flat_usd,
+        re.DOTALL,
+    )
+    if m_glass:
+        composed_opacity = float(m_glass.group(1))
+        print(f"Verified composed Mat_GlassDome inputs:opacity = {composed_opacity}")
+        if abs(composed_opacity - 0.14) > 1e-4:
+            raise RuntimeError(f"Expected Mat_GlassDome opacity 0.14, got {composed_opacity}")
+    else:
+        print("Warning: Could not locate Mat_GlassDome opacity in flattened USDZ output")
 
     size_mb = output_usdz.stat().st_size / (1024 * 1024)
-    print(f"Verified SpatialAudio prim + 64-byte alignment in {output_usdz} ({size_mb:.2f} MB)")
+    print(f"Verified SpatialAudio prim + optical glass override + 64-byte alignment in {output_usdz} ({size_mb:.2f} MB)")
     if size_mb > max_mb:
         raise RuntimeError(f"Packaged USDZ size {size_mb:.2f} MB exceeds limit of {max_mb:.2f} MB")
 
 
 def main() -> None:
     repo_root = Path(__file__).resolve().parent.parent
-    parser = argparse.ArgumentParser(description="Embed SpatialAudio into a USDZ archive")
+    parser = argparse.ArgumentParser(description="Embed SpatialAudio and optical glass override into a USDZ archive")
     parser.add_argument(
         "--input",
         type=Path,
@@ -286,8 +397,8 @@ def main() -> None:
     parser.add_argument(
         "--audio",
         type=Path,
-        default=repo_root / "audio" / "christmas_loop.m4a",
-        help="Input M4A AAC audio file",
+        default=repo_root / "audio" / "christmas_loop_mono.m4a",
+        help="Input mono M4A AAC audio file",
     )
     parser.add_argument(
         "--output",
@@ -295,7 +406,7 @@ def main() -> None:
         default=repo_root / "web" / "assets" / "munich-snowglobe.usdz",
         help="Output USDZ file with embedded SpatialAudio",
     )
-    parser.add_argument("--gain", type=float, default=0.85, help="SpatialAudio gain (0.0-1.0)")
+    parser.add_argument("--gain", type=float, default=0.0, help="SpatialAudio gain in dB (0.0 = unity gain)")
     parser.add_argument(
         "--position",
         type=str,

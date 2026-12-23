@@ -1,7 +1,8 @@
 """
-PBR Material library for the AR Munich Christmas Snow Globe.
-Calibrated for Cycles photorealism AND real-time AR viewers
-(Apple AR Quick Look / USDZ and Google Scene Viewer / glTF).
+PBR Material library for the AR Munich Christmas Snow Globe (v2).
+Includes rich Albedo, Roughness, and Normal/Bump maps, calibrated for Cycles
+photorealism AND real-time AR viewers (Apple AR Quick Look / USDZ and
+Google Scene Viewer / glTF).
 """
 
 import bpy
@@ -28,6 +29,9 @@ def _make_pbr_material(
     specular_ior_level: float = 0.5,
     albedo_path: str = None,
     roughness_path: str = None,
+    normal_path: str = None,
+    normal_strength: float = 0.85,
+    emission_tex_path: str = None,
     uv_scale: float = 1.0,
 ) -> bpy.types.Material:
     mat = bpy.data.materials.new(name=name)
@@ -36,10 +40,10 @@ def _make_pbr_material(
     nt.nodes.clear()
 
     out = nt.nodes.new("ShaderNodeOutputMaterial")
-    out.location = (400, 0)
+    out.location = (480, 0)
 
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.location = (100, 0)
+    bsdf.location = (140, 0)
     bsdf.inputs["Base Color"].default_value = base_color
     bsdf.inputs["Metallic"].default_value = metallic
     bsdf.inputs["Roughness"].default_value = roughness
@@ -54,27 +58,40 @@ def _make_pbr_material(
 
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
 
-    if albedo_path or roughness_path:
+    if albedo_path or roughness_path or normal_path or emission_tex_path:
         tex_coord = nt.nodes.new("ShaderNodeTexCoord")
-        tex_coord.location = (-600, 0)
+        tex_coord.location = (-720, 0)
         mapping = nt.nodes.new("ShaderNodeMapping")
-        mapping.location = (-400, 0)
+        mapping.location = (-520, 0)
         mapping.inputs["Scale"].default_value = (uv_scale, uv_scale, uv_scale)
         nt.links.new(tex_coord.outputs["UV"], mapping.inputs["Vector"])
 
         if albedo_path:
             tex_col = nt.nodes.new("ShaderNodeTexImage")
-            tex_col.location = (-180, 140)
+            tex_col.location = (-240, 220)
             tex_col.image = _load_image(albedo_path, "sRGB")
             nt.links.new(mapping.outputs["Vector"], tex_col.inputs["Vector"])
             nt.links.new(tex_col.outputs["Color"], bsdf.inputs["Base Color"])
+            if emission_tex_path == albedo_path and emission_strength > 0.0:
+                nt.links.new(tex_col.outputs["Color"], bsdf.inputs["Emission Color"])
 
         if roughness_path:
             tex_r = nt.nodes.new("ShaderNodeTexImage")
-            tex_r.location = (-180, -140)
+            tex_r.location = (-240, -40)
             tex_r.image = _load_image(roughness_path, "Non-Color")
             nt.links.new(mapping.outputs["Vector"], tex_r.inputs["Vector"])
             nt.links.new(tex_r.outputs["Color"], bsdf.inputs["Roughness"])
+
+        if normal_path:
+            tex_n = nt.nodes.new("ShaderNodeTexImage")
+            tex_n.location = (-280, -320)
+            tex_n.image = _load_image(normal_path, "Non-Color")
+            nmap = nt.nodes.new("ShaderNodeNormalMap")
+            nmap.location = (-40, -300)
+            nmap.inputs["Strength"].default_value = normal_strength
+            nt.links.new(mapping.outputs["Vector"], tex_n.inputs["Vector"])
+            nt.links.new(tex_n.outputs["Color"], nmap.inputs["Color"])
+            nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
 
     if alpha < 1.0:
         if hasattr(mat, "blend_method"):
@@ -93,51 +110,52 @@ def create_all_materials() -> dict:
     # --- Snow Globe Base & Hardware ---
     mats["walnut"] = _make_pbr_material(
         "Mat_WalnutBase",
-        base_color=(0.11, 0.055, 0.028, 1.0),
+        base_color=(0.10, 0.048, 0.022, 1.0),
         metallic=0.0,
-        roughness=0.28,
-        coat_weight=0.45,
-        coat_roughness=0.12,
+        roughness=0.26,
+        coat_weight=0.50,
+        coat_roughness=0.10,
         albedo_path=tex["walnut"]["albedo"],
         roughness_path=tex["walnut"]["roughness"],
+        normal_path=tex["walnut"]["normal"],
+        normal_strength=0.45,
         uv_scale=2.0,
     )
 
     mats["brass"] = _make_pbr_material(
         "Mat_BrushedBrass",
-        base_color=(0.82, 0.64, 0.28, 1.0),
-        metallic=0.92,
-        roughness=0.26,
-        coat_weight=0.15,
-        coat_roughness=0.15,
+        base_color=(0.84, 0.66, 0.28, 1.0),
+        metallic=0.94,
+        roughness=0.24,
+        coat_weight=0.18,
+        coat_roughness=0.12,
     )
 
     mats["brass_dark"] = _make_pbr_material(
         "Mat_BrassPlaqueRecess",
-        base_color=(0.055, 0.038, 0.018, 1.0),
-        metallic=0.65,
-        roughness=0.48,
+        base_color=(0.045, 0.030, 0.014, 1.0),
+        metallic=0.68,
+        roughness=0.46,
     )
 
     mats["gold_bright"] = _make_pbr_material(
         "Mat_GoldStatue",
-        base_color=(0.96, 0.78, 0.28, 1.0),
+        base_color=(0.96, 0.78, 0.26, 1.0),
         metallic=0.98,
-        roughness=0.18,
-        coat_weight=0.2,
+        roughness=0.16,
+        coat_weight=0.25,
     )
 
-    # --- Photoreal Optical Glass Dome (AR-calibrated, crystal-clear optical glass) ---
-    # Deep cool optical tint eliminates milky diffuse haze while Coat + Specular give crisp glass highlights.
+    # --- Photoreal Optical Glass Dome (exact AR-calibrated optical glass spec) ---
     mats["glass_dome"] = _make_pbr_material(
         "Mat_GlassDome",
-        base_color=(0.14, 0.20, 0.30, 1.0),
-        metallic=0.05,
-        roughness=0.02,
+        base_color=(0.78, 0.88, 0.96, 1.0),
+        metallic=0.0,
+        roughness=0.03,
         coat_weight=1.0,
-        coat_roughness=0.01,
+        coat_roughness=0.02,
         specular_ior_level=1.0,
-        alpha=0.15,
+        alpha=0.14,
     )
 
     # --- Marienplatz Diorama ---
@@ -145,11 +163,13 @@ def create_all_materials() -> dict:
         "Mat_Snow",
         base_color=(0.92, 0.94, 0.98, 1.0),
         metallic=0.0,
-        roughness=0.48,
-        coat_weight=0.15,
-        coat_roughness=0.25,
+        roughness=0.46,
+        coat_weight=0.18,
+        coat_roughness=0.22,
         albedo_path=tex["snow"]["albedo"],
         roughness_path=tex["snow"]["roughness"],
+        normal_path=tex["snow"]["normal"],
+        normal_strength=0.45,
         uv_scale=3.0,
     )
 
@@ -157,92 +177,117 @@ def create_all_materials() -> dict:
         "Mat_Snowflake",
         base_color=(0.98, 0.99, 1.0, 1.0),
         metallic=0.0,
-        roughness=0.35,
-        emission_color=(0.88, 0.93, 1.0, 1.0),
-        emission_strength=0.25,
+        roughness=0.32,
+        emission_color=(0.90, 0.94, 1.0, 1.0),
+        emission_strength=0.28,
     )
 
     mats["cobblestone"] = _make_pbr_material(
         "Mat_Cobblestone",
-        base_color=(0.35, 0.34, 0.36, 1.0),
+        base_color=(0.30, 0.29, 0.32, 1.0),
         metallic=0.0,
-        roughness=0.68,
+        roughness=0.64,
         albedo_path=tex["cobblestone"]["albedo"],
         roughness_path=tex["cobblestone"]["roughness"],
+        normal_path=tex["cobblestone"]["normal"],
+        normal_strength=0.95,
         uv_scale=2.5,
     )
 
     mats["brick"] = _make_pbr_material(
         "Mat_FrauenkircheBrick",
-        base_color=(0.42, 0.14, 0.09, 1.0),
+        base_color=(0.38, 0.11, 0.07, 1.0),
         metallic=0.0,
-        roughness=0.78,
+        roughness=0.76,
         albedo_path=tex["brick"]["albedo"],
         roughness_path=tex["brick"]["roughness"],
+        normal_path=tex["brick"]["normal"],
+        normal_strength=0.90,
         uv_scale=2.5,
     )
 
     mats["limestone"] = _make_pbr_material(
         "Mat_RathausLimestone",
-        base_color=(0.56, 0.51, 0.43, 1.0),
+        base_color=(0.54, 0.48, 0.39, 1.0),
         metallic=0.0,
-        roughness=0.80,
+        roughness=0.78,
         albedo_path=tex["limestone"]["albedo"],
         roughness_path=tex["limestone"]["roughness"],
+        normal_path=tex["limestone"]["normal"],
+        normal_strength=0.85,
         uv_scale=2.0,
+    )
+
+    mats["gothic_arch_dark"] = _make_pbr_material(
+        "Mat_GothicArchRecess",
+        base_color=(0.06, 0.05, 0.045, 1.0),
+        metallic=0.0,
+        roughness=0.90,
     )
 
     mats["copper_patina"] = _make_pbr_material(
         "Mat_CopperPatina",
-        base_color=(0.24, 0.50, 0.42, 1.0),
-        metallic=0.55,
-        roughness=0.45,
+        base_color=(0.20, 0.48, 0.40, 1.0),
+        metallic=0.58,
+        roughness=0.42,
         albedo_path=tex["copper_patina"]["albedo"],
         roughness_path=tex["copper_patina"]["roughness"],
+        normal_path=tex["copper_patina"]["normal"],
+        normal_strength=0.75,
         uv_scale=2.0,
     )
 
     mats["slate_roof"] = _make_pbr_material(
         "Mat_SlateRoof",
-        base_color=(0.14, 0.15, 0.18, 1.0),
-        metallic=0.05,
-        roughness=0.62,
+        base_color=(0.12, 0.13, 0.16, 1.0),
+        metallic=0.08,
+        roughness=0.58,
     )
 
     mats["marble"] = _make_pbr_material(
         "Mat_Marble",
-        base_color=(0.82, 0.79, 0.74, 1.0),
+        base_color=(0.82, 0.78, 0.72, 1.0),
         metallic=0.0,
-        roughness=0.32,
-        coat_weight=0.25,
+        roughness=0.28,
+        coat_weight=0.30,
     )
 
     mats["timber"] = _make_pbr_material(
         "Mat_StallTimber",
-        base_color=(0.20, 0.11, 0.06, 1.0),
+        base_color=(0.16, 0.085, 0.042, 1.0),
         metallic=0.0,
-        roughness=0.74,
+        roughness=0.72,
+        albedo_path=tex["timber"]["albedo"],
+        roughness_path=tex["timber"]["roughness"],
+        normal_path=tex["timber"]["normal"],
+        normal_strength=0.80,
+        uv_scale=2.0,
     )
 
-    mats["awning_red"] = _make_pbr_material(
-        "Mat_AwningRed",
-        base_color=(0.58, 0.06, 0.07, 1.0),
+    mats["awning_striped"] = _make_pbr_material(
+        "Mat_AwningStriped",
+        base_color=(0.68, 0.12, 0.12, 1.0),
         metallic=0.0,
-        roughness=0.75,
+        roughness=0.74,
+        albedo_path=tex["awning_striped"]["albedo"],
+        roughness_path=tex["awning_striped"]["roughness"],
+        normal_path=tex["awning_striped"]["normal"],
+        normal_strength=0.55,
+        uv_scale=1.0,
     )
 
     mats["pine"] = _make_pbr_material(
         "Mat_PineTree",
-        base_color=(0.025, 0.14, 0.055, 1.0),
+        base_color=(0.018, 0.115, 0.042, 1.0),
         metallic=0.0,
-        roughness=0.68,
+        roughness=0.64,
     )
 
     mats["iron"] = _make_pbr_material(
         "Mat_WroughtIron",
-        base_color=(0.07, 0.07, 0.08, 1.0),
-        metallic=0.85,
-        roughness=0.42,
+        base_color=(0.055, 0.055, 0.065, 1.0),
+        metallic=0.88,
+        roughness=0.38,
     )
 
     # --- Warm Emissive Festive Lights ---
@@ -251,8 +296,8 @@ def create_all_materials() -> dict:
         base_color=(1.0, 0.76, 0.30, 1.0),
         metallic=0.0,
         roughness=0.2,
-        emission_color=(1.0, 0.68, 0.20, 1.0),
-        emission_strength=6.0,
+        emission_color=(1.0, 0.66, 0.18, 1.0),
+        emission_strength=6.5,
     )
 
     mats["fairy_light"] = _make_pbr_material(
@@ -260,59 +305,72 @@ def create_all_materials() -> dict:
         base_color=(1.0, 0.86, 0.48, 1.0),
         metallic=0.0,
         roughness=0.15,
-        emission_color=(1.0, 0.78, 0.30, 1.0),
-        emission_strength=7.5,
+        emission_color=(1.0, 0.76, 0.28, 1.0),
+        emission_strength=8.0,
     )
 
     mats["ornament_red"] = _make_pbr_material(
         "Mat_OrnamentRed",
-        base_color=(0.78, 0.04, 0.06, 1.0),
-        metallic=0.85,
-        roughness=0.16,
-        coat_weight=0.8,
+        base_color=(0.76, 0.03, 0.05, 1.0),
+        metallic=0.88,
+        roughness=0.14,
+        coat_weight=0.85,
+    )
+
+    mats["ornament_gold"] = _make_pbr_material(
+        "Mat_OrnamentGold",
+        base_color=(0.95, 0.74, 0.22, 1.0),
+        metallic=0.95,
+        roughness=0.14,
+        coat_weight=0.80,
     )
 
     mats["clock_face"] = _make_pbr_material(
         "Mat_ClockFace",
-        base_color=(0.98, 0.94, 0.82, 1.0),
+        base_color=(0.96, 0.90, 0.74, 1.0),
         metallic=0.0,
         roughness=0.3,
+        albedo_path=tex["clock_face"]["albedo"],
+        emission_tex_path=tex["clock_face"]["albedo"],
         emission_color=(1.0, 0.90, 0.65, 1.0),
         emission_strength=2.2,
+        uv_scale=1.0,
     )
 
     # --- Act 1: Luxury Wrapped Gift Box ---
     mats["gift_paper"] = _make_pbr_material(
         "Mat_CrimsonWrapPaper",
-        base_color=(0.45, 0.028, 0.04, 1.0),
+        base_color=(0.42, 0.022, 0.032, 1.0),
         metallic=0.0,
-        roughness=0.64,
+        roughness=0.62,
         albedo_path=tex["crimson_paper"]["albedo"],
         roughness_path=tex["crimson_paper"]["roughness"],
-        uv_scale=2.0,
+        normal_path=tex["crimson_paper"]["normal"],
+        normal_strength=0.65,
+        uv_scale=2.5,
     )
 
     mats["gift_lining"] = _make_pbr_material(
         "Mat_GiftBoxLining",
-        base_color=(0.90, 0.86, 0.78, 1.0),
+        base_color=(0.92, 0.88, 0.80, 1.0),
         metallic=0.0,
-        roughness=0.78,
+        roughness=0.76,
     )
 
     mats["gold_ribbon"] = _make_pbr_material(
         "Mat_GoldSatinRibbon",
-        base_color=(0.92, 0.72, 0.26, 1.0),
-        metallic=0.82,
-        roughness=0.22,
-        coat_weight=0.35,
-        coat_roughness=0.12,
+        base_color=(0.94, 0.74, 0.26, 1.0),
+        metallic=0.86,
+        roughness=0.20,
+        coat_weight=0.40,
+        coat_roughness=0.10,
     )
 
     mats["gift_tag"] = _make_pbr_material(
         "Mat_GiftTagCream",
-        base_color=(0.95, 0.91, 0.82, 1.0),
+        base_color=(0.96, 0.92, 0.83, 1.0),
         metallic=0.0,
-        roughness=0.65,
+        roughness=0.62,
     )
 
     return mats
