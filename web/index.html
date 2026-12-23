@@ -81,8 +81,25 @@
       </div>
       <div class="platform-pill" id="platform-pill" aria-live="polite">
         <span class="platform-dot" aria-hidden="true"></span>
-        <span id="platform-label">AR Ready · iOS, Vision Pro &amp; Android</span>
+        <span id="platform-label">AR Ready · iPhone, iPad, Vision Pro &amp; Android</span>
       </div>
+
+      <!-- Festive Golden Christmas AR Gift Tag -->
+      <button type="button" class="ar-gold-tag" id="btn-ar-tag" title="Place this Munich Snow Globe in Augmented Reality">
+        <span class="ar-gold-tag-hole" aria-hidden="true"></span>
+        <span class="ar-gold-tag-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2.5L20 7v10l-8 4.5L4 17V7l8-4.5z" />
+            <path d="M12 12l8-5" />
+            <path d="M12 12v9.5" />
+            <path d="M12 12L4 7" />
+          </svg>
+        </span>
+        <span class="ar-gold-tag-copy">
+          <strong>Augmented Reality Experience</strong>
+          <span>iPhone &middot; iPad &middot; Apple Vision Pro &middot; Android</span>
+        </span>
+      </button>
     </header>
 
     <!-- Hero 2-Column Editorial Layout -->
@@ -92,6 +109,25 @@
         <div class="stage" id="viewer-stage">
           <div class="stage-spotlight" aria-hidden="true"></div>
           <div class="status-toast" id="status-toast" role="status" aria-live="polite"></div>
+
+          <!-- Standard Apple AR Quick Look Corner Icon Overlay -->
+          <button type="button" class="ar-corner-badge" id="btn-ar-corner" aria-label="View in Augmented Reality" title="Place in your room in Augmented Reality">
+            <svg class="ar-corner-cube" viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10.5 4.2L14 2.2l3.5 2" />
+              <path d="M14 2.2v4.2" />
+              <path d="M21.2 6.4l3.3 1.9v3.8" />
+              <path d="M24.5 8.3l-3.4 2" />
+              <path d="M24.5 16v3.8l-3.3 1.9" />
+              <path d="M17.5 23.8L14 25.8l-3.5-2" />
+              <path d="M14 25.8v-4.2" />
+              <path d="M6.8 21.7L3.5 19.8V16" />
+              <path d="M3.5 12.1V8.3l3.3-1.9" />
+              <path d="M3.5 8.3l3.4 2" />
+              <path d="M10.8 12.2L14 14l3.2-1.8" />
+              <path d="M14 14v3.8" />
+            </svg>
+            <span>AR</span>
+          </button>
 
           <model-viewer
             id="globe-viewer"
@@ -111,9 +147,9 @@
             max-camera-orbit="auto 94deg 0.85m"
             field-of-view="36deg"
             interpolation-decay="240"
-            shadow-intensity="1.2"
+            shadow-intensity="1.25"
             shadow-softness="0.85"
-            exposure="1.05"
+            exposure="0.68"
             environment-image="assets/christkindlmarkt-bokeh.hdr"
             tone-mapping="aces"
             interaction-prompt="none"

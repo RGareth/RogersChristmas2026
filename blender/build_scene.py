@@ -1014,7 +1014,6 @@ def build_christkindlmarkt(mats: dict, col: bpy.types.Collection):
         ( 0.022, -0.015, math.radians(145.0)),
         ( 0.029, -0.001, math.radians(102.0)),
         (-0.020, -0.002, math.radians(-78.0)),
-        ( 0.009, -0.031, math.radians(176.0)),
     ]
 
     bm_timber = bmesh.new()
@@ -1193,10 +1192,12 @@ def build_family_figures(mats: dict, col: bpy.types.Collection) -> list:
             radius1=h * 0.118, radius2=h * 0.112, depth=h * 0.075,
             matrix=base_m @ Matrix.Translation((0.0, 0.0, h * 0.715)),
         )
-        _add_box_to_bm(
-            bm_scarf, (0.0, -h * 0.105, h * 0.625), (h * 0.065, h * 0.032, h * 0.16),
+        scarf_tail_m = (
+            base_m
+            @ Matrix.Translation((0.0, -h * 0.105, h * 0.625))
+            @ Matrix.Diagonal((h * 0.065, h * 0.032, h * 0.16, 1.0))
         )
-        bmesh.ops.transform(bm_scarf, matrix=base_m, verts=bm_scarf.verts[-8:])
+        bmesh.ops.create_cube(bm_scarf, size=1.0, matrix=scarf_tail_m)
         _create_mesh_obj(f"Family_{sp['name']}_Scarf", bm_scarf, sp["scarf"], col, smooth=True)
 
         # 4. Head (warm skin) + hair / knit beanie

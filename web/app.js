@@ -51,6 +51,8 @@
   const btnUnwrapLabel = document.getElementById('btn-unwrap-label');
 
   const btnAR = document.getElementById('btn-ar');
+  const btnARCorner = document.getElementById('btn-ar-corner');
+  const btnARTag = document.getElementById('btn-ar-tag');
   const btnShake = document.getElementById('btn-shake');
   const btnReplay = document.getElementById('btn-replay');
   const btnMusic = document.getElementById('btn-music');
@@ -906,6 +908,8 @@
      ------------------------------------------------------------------------ */
   if (btnUnwrap) btnUnwrap.addEventListener('click', handleUnwrapTap);
   if (btnAR) btnAR.addEventListener('click', launchAR);
+  if (btnARCorner) btnARCorner.addEventListener('click', launchAR);
+  if (btnARTag) btnARTag.addEventListener('click', launchAR);
   if (btnShake) {
     btnShake.addEventListener('click', () => {
       requestMotionPermissionIfNeeded();

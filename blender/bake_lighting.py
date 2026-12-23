@@ -72,12 +72,11 @@ def _create_bake_lights(col: bpy.types.Collection) -> list:
         col.objects.link(lo)
         lights.append(lo)
 
-    # Warm golden pools at the 4 Christkindlmarkt stalls
+    # Warm golden pools at the 3 Christkindlmarkt stalls
     stall_lights = [
         ( 0.020, -0.017, 0.053, 0.14),
         ( 0.026, -0.002, 0.053, 0.14),
         (-0.018, -0.004, 0.053, 0.14),
-        ( 0.008, -0.028, 0.053, 0.14),
     ]
     for i, (x, y, z, e) in enumerate(stall_lights):
         add_point(f"Bake_StallGlow_{i}", (x, y, z), e, (1.0, 0.62, 0.18), radius=0.006)

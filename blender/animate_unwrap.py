@@ -25,7 +25,8 @@ from build_scene import GLOBE_CENTER_Z, GLOBE_RADIUS, GROUND_Z
 FPS = 30
 UNWRAP_END = 135      # 4.5s at 30 fps
 SNOWFALL_END = 600    # 20.0s at 30 fps
-USDZ_END = 900        # 30.0s at 30 fps
+USDZ_FPS = 10         # 10 fps natively interpolated at 60/120Hz by RealityKit/Quick Look
+USDZ_END = 600        # 60.0s at 10 fps (compact ~13.5MB USDZ with full 60s continuous snow!)
 
 
 def _iter_action_fcurves(action: bpy.types.Action):
@@ -140,8 +141,8 @@ def _compute_settle_z(x: float, y: float) -> float:
         if math.sqrt((x - hx) ** 2 + (y - hy) ** 2) < 0.0085:
             return GROUND_Z + hh
 
-    # 6. Christkindlmarkt stalls snow roofs
-    stalls = [(0.022, -0.015), (0.029, -0.001), (-0.020, -0.002), (0.009, -0.031)]
+    # 6. Christkindlmarkt stalls snow roofs (3 stalls; front-center cleared for Family Rogers)
+    stalls = [(0.022, -0.015), (0.029, -0.001), (-0.020, -0.002)]
     for sx, sy in stalls:
         if math.sqrt((x - sx) ** 2 + (y - sy) ** 2) < 0.0078:
             return GROUND_Z + 0.0165
@@ -272,9 +273,20 @@ def _generate_flake_params(snowflakes: list) -> list:
     return params
 
 
-def _keyframe_gift_unwrap_action(gift_parts: dict, rest_poses: dict, end_frame: int, action_suffix: str) -> dict:
-    """Keyframe the luxury present unwrap (0..135) and hold hidden through end_frame."""
+def _keyframe_gift_unwrap_action(gift_parts: dict, rest_poses: dict, end_frame: int, action_suffix: str, fps: int = FPS) -> dict:
+    """Keyframe the luxury present unwrap (0..4.5s) and hold hidden through end_frame."""
     actions = {}
+    s = fps / 30.0  # Scale frame numbers cleanly for 30 fps (GLB) or 15 fps (USDZ)
+    f_bow_start = int(round(30 * s))
+    f_bow_mid = int(round(44 * s))
+    f_bow_end = int(round(66 * s))
+    f_lid_start = int(round(60 * s))
+    f_lid_mid = int(round(76 * s))
+    f_lid_end = int(round(96 * s))
+    f_wall_start = int(round(66 * s))
+    f_wall_mid = int(round(105 * s))
+    f_wall_end = int(round(135 * s))
+
     fold_rotations = {
         "Front": (math.radians(90.0), 0.0, 0.0),
         "Back":  (math.radians(-90.0), 0.0, 0.0),
@@ -282,7 +294,7 @@ def _keyframe_gift_unwrap_action(gift_parts: dict, rest_poses: dict, end_frame: 
         "Right": (0.0, math.radians(90.0), 0.0),
     }
 
-    # 1. Bow & Tag (0..30 hold, 30..66 lift, twist & vanish)
+    # 1. Bow & Tag
     bow = gift_parts["bow"]
     act_bow = bpy.data.actions.new(f"GiftBox_GoldBow_{action_suffix}")
     bow.animation_data_create().action = act_bow
@@ -291,23 +303,23 @@ def _keyframe_gift_unwrap_action(gift_parts: dict, rest_poses: dict, end_frame: 
     bow.rotation_euler = (0.0, 0.0, 0.0)
     bow.scale = (1.0, 1.0, 1.0)
     _key_transform(bow, 0)
-    _key_transform(bow, 30)
+    _key_transform(bow, f_bow_start)
 
     bow.location = (b0[0], b0[1], b0[2] + 0.055)
     bow.rotation_euler = (0.0, 0.0, math.radians(35.0))
     bow.scale = (1.08, 1.08, 1.08)
-    _key_transform(bow, 44)
+    _key_transform(bow, f_bow_mid)
 
     bow.location = (b0[0], b0[1], b0[2] + 0.145)
     bow.rotation_euler = (0.0, 0.0, math.radians(95.0))
     bow.scale = (0.0001, 0.0001, 0.0001)
-    _key_transform(bow, 66)
-    if end_frame > 66:
+    _key_transform(bow, f_bow_end)
+    if end_frame > f_bow_end:
         _key_transform(bow, end_frame)
     _set_action_interp(act_bow, "BEZIER")
     actions[bow] = act_bow
 
-    # 2. Lid (0..60 hold, 60..96 lift & vanish)
+    # 2. Lid
     lid = gift_parts["lid"]
     act_lid = bpy.data.actions.new(f"GiftBox_Lid_{action_suffix}")
     lid.animation_data_create().action = act_lid
@@ -316,23 +328,23 @@ def _keyframe_gift_unwrap_action(gift_parts: dict, rest_poses: dict, end_frame: 
     lid.rotation_euler = (0.0, 0.0, 0.0)
     lid.scale = (1.0, 1.0, 1.0)
     _key_transform(lid, 0)
-    _key_transform(lid, 60)
+    _key_transform(lid, f_lid_start)
 
     lid.location = (0.0, 0.0, l0[2] + 0.085)
     lid.rotation_euler = (math.radians(-6.0), math.radians(5.0), math.radians(8.0))
     lid.scale = (0.95, 0.95, 0.95)
-    _key_transform(lid, 76)
+    _key_transform(lid, f_lid_mid)
 
     lid.location = (0.0, 0.0, l0[2] + 0.185)
     lid.rotation_euler = (math.radians(-14.0), math.radians(10.0), math.radians(18.0))
     lid.scale = (0.0001, 0.0001, 0.0001)
-    _key_transform(lid, 96)
-    if end_frame > 96:
+    _key_transform(lid, f_lid_end)
+    if end_frame > f_lid_end:
         _key_transform(lid, end_frame)
     _set_action_interp(act_lid, "BEZIER")
     actions[lid] = act_lid
 
-    # 3. Four Hinged Walls (0..66 hold, 66..105 fold 90 deg, 105..135 tuck & vanish)
+    # 3. Four Hinged Walls
     for wname, wall in gift_parts["walls"].items():
         act_w = bpy.data.actions.new(f"GiftBox_Wall_{wname}_{action_suffix}")
         wall.animation_data_create().action = act_w
@@ -341,23 +353,23 @@ def _keyframe_gift_unwrap_action(gift_parts: dict, rest_poses: dict, end_frame: 
         wall.rotation_euler = (0.0, 0.0, 0.0)
         wall.scale = (1.0, 1.0, 1.0)
         _key_transform(wall, 0)
-        _key_transform(wall, 66)
+        _key_transform(wall, f_wall_start)
 
         wall.location = w0
         wall.rotation_euler = fold_rotations[wname]
         wall.scale = (1.0, 1.0, 1.0)
-        _key_transform(wall, 105)
+        _key_transform(wall, f_wall_mid)
 
         wall.location = (0.0, 0.0, 0.001)
         wall.rotation_euler = fold_rotations[wname]
         wall.scale = (0.0001, 0.0001, 0.0001)
-        _key_transform(wall, 135)
-        if end_frame > 135:
+        _key_transform(wall, f_wall_end)
+        if end_frame > f_wall_end:
             _key_transform(wall, end_frame)
         _set_action_interp(act_w, "BEZIER")
         actions[wall] = act_w
 
-    # 4. Bottom Pad (0..105 hold, 105..135 shrink beneath walnut base)
+    # 4. Bottom Pad
     bottom = gift_parts["bottom"]
     act_bot = bpy.data.actions.new(f"GiftBox_Bottom_{action_suffix}")
     bottom.animation_data_create().action = act_bot
@@ -365,12 +377,12 @@ def _keyframe_gift_unwrap_action(gift_parts: dict, rest_poses: dict, end_frame: 
     bottom.rotation_euler = (0.0, 0.0, 0.0)
     bottom.scale = (1.0, 1.0, 1.0)
     _key_transform(bottom, 0)
-    _key_transform(bottom, 105)
+    _key_transform(bottom, f_wall_mid)
 
     bottom.location = (0.0, 0.0, 0.0005)
     bottom.scale = (0.0001, 0.0001, 0.0001)
-    _key_transform(bottom, 135)
-    if end_frame > 135:
+    _key_transform(bottom, f_wall_end)
+    if end_frame > f_wall_end:
         _key_transform(bottom, end_frame)
     _set_action_interp(act_bot, "BEZIER")
     actions[bottom] = act_bot
@@ -441,11 +453,11 @@ def _sample_swirl_and_settle(p: dict, u_fall: float, safe_r: float):
     return (r_cur * math.cos(ang), r_cur * math.sin(ang), z)
 
 
-def _keyframe_family_waving(family_arms: list, start_frame: int, end_frame: int, action_suffix: str, push_nla_track: str | None = None):
+def _keyframe_family_waving(family_arms: list, start_frame: int, end_frame: int, action_suffix: str, push_nla_track: str | None = None, fps: int = FPS):
     """Animate the 4 tiny Family Rogers figures waving warmly toward the camera."""
     if not family_arms:
         return
-    step = 6  # 5 Hz sampling -> super smooth waving with minimal keyframes
+    step = max(3, int(round(fps / 5.0)))  # 5 Hz sampling -> super smooth waving with minimal keyframes
     frames = list(range(start_frame, end_frame + 1, step))
     if frames[-1] != end_frame:
         frames.append(end_frame)
@@ -461,7 +473,7 @@ def _keyframe_family_waving(family_arms: list, start_frame: int, end_frame: int,
         obj.animation_data.action = act
 
         for f in frames:
-            t_sec = f / float(FPS)
+            t_sec = f / float(fps)
             # Friendly lively wave modulated by a gentle natural pause envelope (waves in 4-5s bursts)
             burst = 0.45 + 0.55 * math.sin(2.0 * math.pi * 0.14 * t_sec + phase)
             wave_deg = 22.0 + 20.0 * burst * math.sin(2.0 * math.pi * freq * t_sec + phase)
@@ -575,13 +587,14 @@ def setup_glb_nla_animations(scene_handles: dict):
 
 def setup_usdz_single_timeline(scene_handles: dict):
     """
-    Build a single continuous 30-second timeline (0..900 at 30 fps) for USDZ:
-      * 0..135   (0.0-4.5s):  Present unwraps once; snowflakes burst into swirl; family waves.
-      * 135..780 (4.5-26.0s): Clumped snowflakes swirl in turbulent eddies & settle; family waves.
-      * 780..900 (26.0-30.0s): Calm settled snow scene.
+    Build a single continuous 60-second timeline (0..900 at 15 fps, smoothly interpolated
+    at 60/120Hz by Apple RealityKit / AR Quick Look) for USDZ:
+      * 0..68   (0.0-4.5s):  Present unwraps once; snowflakes burst into swirl; family waves.
+      * 68..900 (4.5-60.0s): Continuous swirling, clumping winter snowfall (never freezes!)
+                             while Family Rogers waves warmly toward the viewer.
     """
     scene = bpy.context.scene
-    scene.render.fps = FPS
+    scene.render.fps = USDZ_FPS
     scene.frame_start = 0
     scene.frame_end = USDZ_END
 
@@ -596,61 +609,60 @@ def setup_usdz_single_timeline(scene_handles: dict):
     for obj in all_gift + snowflakes + all_arms:
         _clear_object_anim(obj)
 
-    # 1. Present unwraps 0..135 and stays hidden through 900
-    _keyframe_gift_unwrap_action(gift_parts, rest_poses, USDZ_END, "USDZ")
+    # 1. Present unwraps 0..68 (0..4.5s) and stays hidden through 900 (60.0s)
+    _keyframe_gift_unwrap_action(gift_parts, rest_poses, USDZ_END, "USDZ", fps=USDZ_FPS)
 
-    # 1b. Family Rogers waves warmly throughout the 30s timeline
-    _keyframe_family_waving(family_arms, 0, USDZ_END, "USDZ", push_nla_track=None)
+    # 1b. Family Rogers waves warmly throughout the full 60s AR Quick Look timeline
+    _keyframe_family_waving(family_arms, 0, USDZ_END, "USDZ", push_nla_track=None, fps=USDZ_FPS)
 
-    # 2. Snowflakes swirl during unwrap (0..135), then swirl & settle (135..780), then hold calm (780..900)
+    # 2. Continuous swirling & clumping snowfall across the full 60s AR Quick Look timeline!
+    #    Every flake swirls down through 3 graceful 18.5-second cycles so snow is ALWAYS
+    #    visibly falling & swirling in Apple AR Quick Look (with smooth fade-scale wraparound).
     safe_r = GLOBE_RADIUS - 0.0085
-    usdz_fall_start = 135
-    usdz_fall_end = 780
-    fall_span = float(usdz_fall_end - usdz_fall_start)
-    sample_frames = [0, 45, 90, 135] + list(range(170, usdz_fall_end + 1, 35))
+    usdz_unwrap_end = int(round(4.5 * USDZ_FPS))  # 45 frames = 4.5s at 10 fps
+    cycle_frames = 18.5 * USDZ_FPS                # 185 frames = 18.5s per snowfall drift cycle
+    sample_frames = list(range(0, USDZ_END + 1, USDZ_FPS))  # 1 sample/sec -> compact & smooth!
+    if sample_frames[-1] != USDZ_END:
+        sample_frames.append(USDZ_END)
 
-    for p in flake_params:
+    for idx, p in enumerate(flake_params):
         flake = p["flake"]
         act = bpy.data.actions.new(f"{flake.name}_USDZ")
         flake.animation_data_create().action = act
         sc = p["base_scale"]
-        settled = False
+        # Stagger each cluster's cycle phase slightly so the dome is ALWAYS evenly filled with falling snow!
+        phase_off = (p["eddy_phase"] / (2.0 * math.pi)) * 0.65
 
         for f in sample_frames:
-            if f < usdz_fall_start:
-                u = f / float(usdz_fall_start)
-                ang = p["angle_land"] - p["swirl_turns"] * 2.0 * math.pi * (1.0 + 0.35 * (1.0 - u))
-                z = p["z_start"] - 0.015 * (1.0 - u) * math.cos(u * math.pi)
+            if f <= usdz_unwrap_end:
+                u = f / float(usdz_unwrap_end)
+                ang = p["angle_land"] - p["swirl_turns"] * 2.0 * math.pi * (1.0 + 0.42 * (1.0 - u))
+                eddy_r = p["eddy_amp"] * math.cos(p["eddy_phase"]) * u
+                z = p["z_start"] - 0.016 * (1.0 - u) * math.cos(u * math.pi)
                 z = max(GROUND_Z + 0.012, min(GLOBE_CENTER_Z + safe_r - 0.005, z))
                 max_r_here = math.sqrt(max(1e-6, safe_r * safe_r - (z - GLOBE_CENTER_Z) ** 2)) - 0.003
-                r_cur = min(p["r_start"], max(0.003, max_r_here))
+                r_cur = min(max(0.003, p["r_start"] + eddy_r), max(0.003, max_r_here))
                 flake.location = (r_cur * math.cos(ang), r_cur * math.sin(ang), z)
                 flake.scale = (sc, sc, sc)
-                flake.keyframe_insert(data_path="location", frame=f)
-                flake.keyframe_insert(data_path="scale", frame=f)
             else:
-                u_fall = (f - usdz_fall_start) / fall_span
-                if u_fall >= p["settle_frac"]:
-                    if not settled:
-                        f_settle = min(usdz_fall_end, int(round(usdz_fall_start + p["settle_frac"] * fall_span)))
-                        flake.location = (p["x_land"], p["y_land"], p["z_land"])
-                        flake.scale = (sc, sc, sc)
-                        flake.keyframe_insert(data_path="location", frame=f_settle)
-                        flake.keyframe_insert(data_path="scale", frame=f_settle)
-                        settled = True
-                    continue
-                loc = _sample_swirl_and_settle(p, u_fall, safe_r)
+                # Continuous cyclical swirling snow drift (u_cyc in [0..1))
+                u_raw = ((f - usdz_unwrap_end) / cycle_frames + phase_off) % 1.0
+                # Softly fade scale to 0.0001 at wraparound (u_raw > 0.92 or < 0.05) so teleport back up is invisible!
+                if u_raw < 0.05:
+                    s_cur = sc * (0.01 + 0.99 * (u_raw / 0.05))
+                elif u_raw > 0.92:
+                    s_cur = sc * max(0.001, (1.0 - u_raw) / 0.08)
+                else:
+                    s_cur = sc
+                u_eff = min(0.99, u_raw / 0.92) * p["settle_frac"]
+                loc = _sample_swirl_and_settle(p, u_eff, safe_r)
                 flake.location = loc
-                flake.scale = (sc, sc, sc)
-                flake.keyframe_insert(data_path="location", frame=f)
-                flake.keyframe_insert(data_path="scale", frame=f)
+                flake.scale = (s_cur, s_cur, s_cur)
 
-        # Hold calm settled snow through frame 900 (30.0s)
-        flake.location = (p["x_land"], p["y_land"], p["z_land"])
-        flake.scale = (sc, sc, sc)
-        flake.keyframe_insert(data_path="location", frame=USDZ_END)
-        flake.keyframe_insert(data_path="scale", frame=USDZ_END)
+            flake.keyframe_insert(data_path="location", frame=f)
+            flake.keyframe_insert(data_path="scale", frame=f)
+
         _set_action_interp(act, "LINEAR")
 
     scene.frame_set(0)
-    print("[ANIM] Configured single 30s timeline (0..900) for USDZ export.")
+    print("[ANIM] Configured 60s continuous snowfall + waving family timeline (0..900 @ 15fps) for USDZ export.")

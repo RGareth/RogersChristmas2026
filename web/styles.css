@@ -247,6 +247,127 @@ body::before {
   box-shadow: 0 0 8px rgba(243, 217, 141, 0.85);
 }
 
+/* Festive Golden Christmas AR Gift Tag */
+.ar-gold-tag {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  margin-top: 2px;
+  padding: 8px 18px 8px 14px;
+  border-radius: 10px 14px 14px 10px;
+  border: 1px solid rgba(255, 240, 194, 0.65);
+  background: linear-gradient(135deg, #f7e4a8 0%, #dfc06d 48%, #c69a3c 100%);
+  color: #17271f;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 250, 232, 0.85),
+    inset 0 -1px 0 rgba(120, 84, 18, 0.35);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.ar-gold-tag:hover {
+  transform: translateY(-1.5px) rotate(-0.4deg);
+  filter: brightness(1.04);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.4),
+    0 0 18px rgba(243, 217, 141, 0.32),
+    inset 0 1px 0 rgba(255, 250, 232, 0.92);
+}
+
+.ar-gold-tag:active {
+  transform: translateY(0);
+}
+
+.ar-gold-tag-hole {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #0a2018;
+  border: 1.5px solid rgba(112, 78, 18, 0.72);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.65);
+  flex-shrink: 0;
+}
+
+.ar-gold-tag-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(13, 38, 28, 0.14);
+  color: #10261c;
+  flex-shrink: 0;
+}
+
+.ar-gold-tag-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.22;
+  text-align: left;
+}
+
+.ar-gold-tag-copy strong {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #10261c;
+}
+
+.ar-gold-tag-copy span {
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: #253d31;
+}
+
+/* Standard Apple AR Quick Look Corner Icon Overlay */
+.ar-corner-badge {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px 8px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 245, 220, 0.42);
+  background: rgba(10, 28, 21, 0.72);
+  color: #faf4e4;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 245, 220, 0.24);
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+}
+
+.ar-corner-badge:hover {
+  transform: scale(1.04);
+  background: rgba(18, 48, 36, 0.88);
+  border-color: rgba(243, 217, 141, 0.78);
+  color: #fff6dc;
+}
+
+.ar-corner-badge:active {
+  transform: scale(0.98);
+}
+
+.ar-corner-cube {
+  display: block;
+  color: var(--gold-200);
+}
+
 /* ==========================================================================
    Hero 2-Column Editorial Layout (Aligned Heights)
    ========================================================================== */
