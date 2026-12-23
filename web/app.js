@@ -151,7 +151,15 @@
     failed: false,
 
     attachIfPossible() {
-      if (this.connected || this.failed || !christmasAudio) return;
+      if (this.failed || !christmasAudio) return;
+      // On iOS Safari, returning from AR Quick Look or backgrounding leaves AudioContext
+      // suspended/interrupted even when already connected — always resume inside user gesture!
+      if (this.connected) {
+        if (this.ctx && this.ctx.state !== 'running' && typeof this.ctx.resume === 'function') {
+          this.ctx.resume().catch(() => {});
+        }
+        return;
+      }
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) {
         this.failed = true;
@@ -844,7 +852,7 @@
     const FLAKE_COUNT = 48;
 
     function resize() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       width = window.innerWidth;
       height = window.innerHeight;
       canvas.width = Math.floor(width * dpr);
@@ -869,24 +877,29 @@
     window.addEventListener('resize', resize, { passive: true });
 
     let rafId = null;
-    function frame() {
-      ctx.clearRect(0, 0, width, height);
-      for (const f of flakes) {
-        f.phase += 0.011;
-        f.x += f.vx + Math.sin(f.phase) * 0.24;
-        f.y += f.vy;
+    let lastFrameAt = 0;
+    function frame(now) {
+      // Throttle background snow to ~30fps to save GPU/battery on ProMotion iPhones & Android
+      if (now - lastFrameAt >= 32) {
+        lastFrameAt = now;
+        ctx.clearRect(0, 0, width, height);
+        for (const f of flakes) {
+          f.phase += 0.022;
+          f.x += (f.vx + Math.sin(f.phase) * 0.24) * 1.8;
+          f.y += f.vy * 1.8;
 
-        if (f.y > height + 8) {
-          f.y = -8;
-          f.x = Math.random() * width;
+          if (f.y > height + 8) {
+            f.y = -8;
+            f.x = Math.random() * width;
+          }
+          if (f.x < -8) f.x = width + 8;
+          if (f.x > width + 8) f.x = -8;
+
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(246, 242, 232, ${f.alpha.toFixed(2)})`;
+          ctx.fill();
         }
-        if (f.x < -8) f.x = width + 8;
-        if (f.x > width + 8) f.x = -8;
-
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(246, 242, 232, ${f.alpha.toFixed(2)})`;
-        ctx.fill();
       }
       rafId = requestAnimationFrame(frame);
     }

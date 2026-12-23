@@ -261,6 +261,7 @@ body::before {
   color: #17271f;
   font-family: inherit;
   cursor: pointer;
+  max-width: 100%;
   box-shadow:
     0 8px 24px rgba(0, 0, 0, 0.34),
     inset 0 1px 0 rgba(255, 250, 232, 0.85),
@@ -1148,6 +1149,26 @@ dialog.qr-dialog::backdrop {
 
   .unwrap-text strong {
     font-size: 0.95rem;
+  }
+
+  .ar-gold-tag {
+    padding: 7px 13px 7px 11px;
+    gap: 8px;
+  }
+
+  .ar-gold-tag-copy strong {
+    font-size: 0.72rem;
+  }
+
+  .ar-gold-tag-copy span {
+    font-size: 0.67rem;
+  }
+
+  .ar-corner-badge {
+    top: 10px;
+    right: 10px;
+    padding: 6px 10px 6px 8px;
+    font-size: 0.72rem;
   }
 }
 

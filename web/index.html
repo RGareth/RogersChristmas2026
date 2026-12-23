@@ -34,6 +34,7 @@
   <title>Munich Christmas Snow Globe · Münchner Christkindlmarkt 2026</title>
 
   <link rel="preconnect" href="https://ajax.googleapis.com" crossorigin />
+  <link rel="preload" as="image" href="assets/poster.webp" fetchpriority="high" />
   <link rel="stylesheet" href="styles.css" />
 
   <!-- Google <model-viewer> v4 -->
@@ -64,9 +65,9 @@
   <!-- Subtle falling snow backdrop -->
   <canvas id="snow-canvas" aria-hidden="true"></canvas>
 
-  <!-- Rock-solid HTML5 Audio elements (unlocked synchronously on tap; enhanced with HRTF PannerNode) -->
-  <audio id="christmas-audio" src="assets/christmas_loop.mp3" loop playsinline preload="auto"></audio>
-  <audio id="shake-audio" src="assets/shake_sfx.mp3" playsinline preload="auto"></audio>
+  <!-- Rock-solid HTML5 Audio elements (metadata-preloaded so 3D GLB loads first; unlocked synchronously on tap) -->
+  <audio id="christmas-audio" src="assets/christmas_loop.mp3" loop playsinline preload="metadata"></audio>
+  <audio id="shake-audio" src="assets/shake_sfx.mp3" playsinline preload="metadata"></audio>
 
   <div class="app-shell">
     <!-- Centered Editorial Header -->
