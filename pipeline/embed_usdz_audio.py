@@ -184,6 +184,21 @@ def build_wrapper_usda(
     up_axis = meta.get("upAxis", '"Y"').strip('"')
     scale = 1.0 / meters_per_unit if meters_per_unit > 0 else 1.0
 
+    # Extend USDZ endTimeCode to 5 minutes (9000 frames @ 30fps) so Apple AR Quick Look
+    # holds the unwrapped, settled snow globe instead of looping back to the closed gift box
+    # every 30 seconds. OpenUSD automatically holds final timeSample values past frame 900
+    # with zero extra file size.
+    min_hold_end = 9000
+    if "endTimeCode" in meta:
+        try:
+            existing_end = float(meta["endTimeCode"])
+            if existing_end < min_hold_end:
+                meta["endTimeCode"] = str(min_hold_end)
+        except ValueError:
+            meta["endTimeCode"] = str(min_hold_end)
+    else:
+        meta["endTimeCode"] = str(min_hold_end)
+
     header_lines = []
     for key in (
         "defaultPrim",

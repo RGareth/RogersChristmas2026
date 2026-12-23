@@ -372,6 +372,7 @@
     phase: 'wrapped', // 'wrapped' | 'unwrapping' | 'snowing' | 'settled'
     unwrapName: null,
     snowfallName: null,
+    playToken: 0,
   };
 
   function applyCameraPreset(presetName, jump = false) {
@@ -418,6 +419,35 @@
     }
   }
 
+  /**
+   * Reliably switch <model-viewer> to a named animation clip and play it EXACTLY ONCE.
+   * Must await viewer.updateComplete after changing animationName so LitElement's async
+   * updated() cycle does not replace the Three.js AnimationAction and reset repetitions to Infinity.
+   */
+  async function playClipOnce(clipName) {
+    if (!viewer || !clipName) return;
+    const token = ++animState.playToken;
+
+    if (typeof viewer.pause === 'function') {
+      viewer.pause();
+    }
+
+    if (viewer.animationName !== clipName) {
+      viewer.animationName = clipName;
+    }
+    if (viewer.updateComplete && typeof viewer.updateComplete.then === 'function') {
+      await viewer.updateComplete;
+    }
+
+    // Abort if a newer playback request superseded this one
+    if (token !== animState.playToken) return;
+
+    viewer.currentTime = 0;
+    if (typeof viewer.play === 'function') {
+      viewer.play({ repetitions: 1 });
+    }
+  }
+
   function startUnwrapAnimation() {
     if (!viewer) return;
     resolveAnimationNames();
@@ -428,11 +458,7 @@
     applyCameraPreset('wrapped', false);
 
     if (animState.unwrapName) {
-      viewer.animationName = animState.unwrapName;
-    }
-    viewer.currentTime = 0;
-    if (typeof viewer.play === 'function') {
-      viewer.play({ repetitions: 1 });
+      playClipOnce(animState.unwrapName);
     }
   }
 
@@ -446,15 +472,28 @@
     if (!animState.snowfallName) {
       animState.phase = 'settled';
       setShakeEnabled(true);
+      if (typeof viewer.pause === 'function') {
+        viewer.pause();
+      }
       return;
     }
 
     animState.phase = 'snowing';
     setShakeEnabled(true);
-    viewer.animationName = animState.snowfallName;
-    viewer.currentTime = 0;
-    if (typeof viewer.play === 'function') {
-      viewer.play({ repetitions: 1 });
+    playClipOnce(animState.snowfallName);
+  }
+
+  function handleAnimationClipComplete() {
+    if (animState.phase === 'unwrapping') {
+      // Unwrap finished -> transition smoothly into one-shot Snowfall + close-up hero framing
+      startSnowfallOnce();
+    } else if (animState.phase === 'snowing') {
+      // Snowfall finished & settled onto the ground -> pause cleanly & stay settled until shaken
+      animState.phase = 'settled';
+      setShakeEnabled(true);
+      if (viewer && typeof viewer.pause === 'function') {
+        viewer.pause();
+      }
     }
   }
 
@@ -501,7 +540,7 @@
       }
     });
 
-    viewer.addEventListener('load', () => {
+    viewer.addEventListener('load', async () => {
       animState.modelLoaded = true;
       if (progressWrap) progressWrap.classList.add('hide');
       resolveAnimationNames();
@@ -517,10 +556,15 @@
         // Stay cleanly paused on frame 0 of Unwrap (wrapped present — zero spoiler!)
         if (animState.unwrapName) {
           viewer.animationName = animState.unwrapName;
+          if (viewer.updateComplete && typeof viewer.updateComplete.then === 'function') {
+            await viewer.updateComplete;
+          }
         }
-        viewer.currentTime = 0;
-        if (typeof viewer.pause === 'function') {
-          viewer.pause();
+        if (animState.phase === 'wrapped') {
+          viewer.currentTime = 0;
+          if (typeof viewer.pause === 'function') {
+            viewer.pause();
+          }
         }
       }
     });
@@ -529,16 +573,9 @@
       spatialAudio.updateFromCamera();
     });
 
-    viewer.addEventListener('finished', () => {
-      if (animState.phase === 'unwrapping') {
-        // Unwrap finished -> transition smoothly into one-shot Snowfall + close-up hero framing
-        startSnowfallOnce();
-      } else if (animState.phase === 'snowing') {
-        // Snowfall finished & settled onto the ground -> stay settled until shaken
-        animState.phase = 'settled';
-        setShakeEnabled(true);
-      }
-    });
+    viewer.addEventListener('finished', handleAnimationClipComplete);
+    // Defensive guard: if <model-viewer> ever emits 'loop' instead of 'finished', advance & stop
+    viewer.addEventListener('loop', handleAnimationClipComplete);
 
     viewer.addEventListener('error', () => {
       if (progressWrap) progressWrap.classList.add('hide');
@@ -582,16 +619,7 @@
       resolveAnimationNames();
       if (animState.snowfallName) {
         animState.phase = 'snowing';
-        viewer.animationName = animState.snowfallName;
-        viewer.currentTime = 0;
-        if (typeof viewer.play === 'function') {
-          viewer.play({ repetitions: 1 });
-        }
-      } else if (animState.unwrapName) {
-        viewer.currentTime = 0;
-        if (typeof viewer.play === 'function') {
-          viewer.play({ repetitions: 1 });
-        }
+        playClipOnce(animState.snowfallName);
       }
     }
 

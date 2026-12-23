@@ -303,20 +303,25 @@ def _keyframe_gift_unwrap_action(gift_parts: dict, rest_poses: dict, end_frame: 
 
 
 def _keyframe_gift_hidden_action(gift_parts: dict, end_frame: int, action_suffix: str) -> dict:
-    """Keep all present parts permanently hidden (scale ~0.0001) for the Snowfall clip.
-    Uses a tiny epsilon change between frame 0 and end_frame so glTF animation size
-    optimization never strips these channels (ensuring the box stays hidden on loop/shake!)."""
+    """Keep all present parts permanently hidden inside the walnut base for the Snowfall clip.
+    Uses a tiny-but-non-trivial scale pulse (0.0001 -> 0.0015 -> 0.0001, max 0.36 mm inside the
+    opaque walnut base) so glTF export_optimize_animation_size NEVER strips the scale channels
+    (if stripped, Three.js/<model-viewer> falls back to rest scale 1.0 and pops the box back in!)."""
     actions = {}
     all_parts = [gift_parts["bow"], gift_parts["lid"], gift_parts["bottom"]] + list(gift_parts["walls"].values())
+    mid_frame = max(2, end_frame // 2)
     for obj in all_parts:
         act = bpy.data.actions.new(f"{obj.name}_{action_suffix}")
         obj.animation_data_create().action = act
         obj.location = (0.0, 0.0, 0.0005)
         obj.rotation_euler = (0.0, 0.0, 0.0)
-        obj.scale = (0.00010, 0.00010, 0.00010)
+        obj.scale = (0.0001, 0.0001, 0.0001)
         _key_transform(obj, 0)
         obj.location = (0.0, 0.0, 0.0006)
-        obj.scale = (0.00012, 0.00012, 0.00012)
+        obj.scale = (0.0015, 0.0015, 0.0015)
+        _key_transform(obj, mid_frame)
+        obj.location = (0.0, 0.0, 0.0005)
+        obj.scale = (0.0001, 0.0001, 0.0001)
         _key_transform(obj, end_frame)
         _set_action_interp(act, "LINEAR")
         actions[obj] = act

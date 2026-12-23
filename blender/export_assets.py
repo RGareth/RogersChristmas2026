@@ -64,9 +64,35 @@ def _verify_glb_animations_and_bounds(glb_path: str):
     if "Unwrap" not in anim_names or "Snowfall" not in anim_names:
         raise RuntimeError(f"Expected both 'Unwrap' and 'Snowfall' in GLB animations, got: {anim_names}")
 
+    # Verify Snowfall explicitly retains scale channels for all 7 animated GiftBox parts
+    # so the gift box stays hidden when switching from Unwrap -> Snowfall
+    nodes = gltf.get("nodes", [])
+    expected_gift_parts = {
+        "GiftBox_Bottom",
+        "GiftBox_GoldBow",
+        "GiftBox_Lid",
+        "GiftBox_Wall_Back",
+        "GiftBox_Wall_Front",
+        "GiftBox_Wall_Left",
+        "GiftBox_Wall_Right",
+    }
+    snowfall_anim = next(a for a in gltf.get("animations", []) if a.get("name") == "Snowfall")
+    snowfall_scaled = set()
+    for ch in snowfall_anim.get("channels", []):
+        target = ch.get("target", {})
+        if target.get("path") == "scale" and "node" in target:
+            nname = nodes[target["node"]].get("name", "")
+            if nname in expected_gift_parts:
+                snowfall_scaled.add(nname)
+    missing_scale = expected_gift_parts - snowfall_scaled
+    if missing_scale:
+        raise RuntimeError(
+            f"[ANIM FAIL] Snowfall clip is missing GiftBox scale channels (box would reappear!): {sorted(missing_scale)}"
+        )
+    print(f"[VERIFY] Snowfall GiftBox scale channels PASS ({len(snowfall_scaled)}/7 present)")
+
     accessors = gltf.get("accessors", [])
     meshes = gltf.get("meshes", [])
-    nodes = gltf.get("nodes", [])
 
     # 1. Check raw POSITION accessors directly
     for m_idx, mesh in enumerate(meshes):
