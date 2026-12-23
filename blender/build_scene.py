@@ -1076,6 +1076,199 @@ def build_christkindlmarkt(mats: dict, col: bpy.types.Collection):
 
 
 # ---------------------------------------------------------------------------
+# 7b. Family Rogers (4 Tiny Animated Winter Figures Waving Next to the Tree)
+# ---------------------------------------------------------------------------
+
+def build_family_figures(mats: dict, col: bpy.types.Collection) -> list:
+    """
+    Build 4 charming miniature winter figures standing together beside the
+    Christmas tree on Marienplatz, facing toward the camera (-Y) and waving:
+      - Dad (navy wool coat, burgundy scarf, dark beanie)
+      - Mom (cranberry winter coat, cream scarf & collar trim, warm brown hair)
+      - Daughter / Girl (emerald-teal parka, cream knit beanie with pom-pom)
+      - Son / Boy (camel duffle coat, forest-green scarf, dark knit cap)
+    Returns a list of waving-arm pivot metadata dicts for animation!
+    """
+    specs = [
+        {
+            "name": "Son",
+            "pos": (-0.0042, -0.0338),
+            "height": 0.0144,
+            "coat": mats["family_coat_boy"],
+            "scarf": mats["pine"],
+            "hat": mats["family_coat_dad"],
+            "pom": False,
+            "long_hair": False,
+            "yaw": math.radians(-10.0),
+            "phase": 0.9,
+            "freq": 2.35,
+        },
+        {
+            "name": "Dad",
+            "pos": (0.0005, -0.0348),
+            "height": 0.0152,
+            "coat": mats["family_coat_dad"],
+            "scarf": mats["family_scarf_burgundy"],
+            "hat": mats["family_boots"],
+            "pom": False,
+            "long_hair": False,
+            "yaw": math.radians(-2.0),
+            "phase": 0.0,
+            "freq": 2.05,
+        },
+        {
+            "name": "Mom",
+            "pos": (0.0052, -0.0344),
+            "height": 0.0138,
+            "coat": mats["family_coat_mom"],
+            "scarf": mats["family_scarf_cream"],
+            "hat": None,
+            "pom": False,
+            "long_hair": True,
+            "yaw": math.radians(6.0),
+            "phase": 1.7,
+            "freq": 2.25,
+        },
+        {
+            "name": "Daughter",
+            "pos": (0.0096, -0.0326),
+            "height": 0.0134,
+            "coat": mats["family_coat_girl"],
+            "scarf": mats["family_scarf_cream"],
+            "hat": mats["family_scarf_cream"],
+            "pom": True,
+            "long_hair": True,
+            "yaw": math.radians(14.0),
+            "phase": 2.5,
+            "freq": 2.55,
+        },
+    ]
+
+    bm_boots = bmesh.new()
+    bm_skin = bmesh.new()
+    bm_hair = bmesh.new()
+    wave_arms = []
+
+    for sp in specs:
+        fx, fy = sp["pos"]
+        h = sp["height"]
+        yaw = sp["yaw"]
+        z0 = GROUND_Z + 0.0018
+
+        rot_m = Matrix.Rotation(yaw, 4, "Z")
+        base_m = Matrix.Translation((fx, fy, z0)) @ rot_m
+
+        # 1. Winter boots + lower legs
+        for lx in (-0.00085, 0.00085):
+            bmesh.ops.create_cone(
+                bm_boots, cap_ends=True, cap_tris=False, segments=8,
+                radius1=0.00072, radius2=0.00060, depth=h * 0.24,
+                matrix=base_m @ Matrix.Translation((lx, 0.0, h * 0.12)),
+            )
+
+        # 2. Sculpted winter coat torso + resting left arm (per-figure coat material)
+        bm_coat = bmesh.new()
+        bmesh.ops.create_cone(
+            bm_coat, cap_ends=True, cap_tris=False, segments=12,
+            radius1=h * 0.185, radius2=h * 0.125, depth=h * 0.50,
+            matrix=base_m @ Matrix.Translation((0.0, 0.0, h * 0.45)),
+        )
+        # Resting left arm tucked slightly by side
+        arm_l_m = (
+            base_m
+            @ Matrix.Translation((-h * 0.155, -h * 0.015, h * 0.56))
+            @ Matrix.Rotation(math.radians(14.0), 4, "Y")
+        )
+        bmesh.ops.create_cone(
+            bm_coat, cap_ends=True, cap_tris=False, segments=8,
+            radius1=h * 0.044, radius2=h * 0.036, depth=h * 0.24,
+            matrix=arm_l_m,
+        )
+        _create_mesh_obj(f"Family_{sp['name']}_Coat", bm_coat, sp["coat"], col, smooth=True)
+
+        # 3. Cozy winter scarf around neck + hanging front tail
+        bm_scarf = bmesh.new()
+        bmesh.ops.create_cone(
+            bm_scarf, cap_ends=True, cap_tris=False, segments=12,
+            radius1=h * 0.118, radius2=h * 0.112, depth=h * 0.075,
+            matrix=base_m @ Matrix.Translation((0.0, 0.0, h * 0.715)),
+        )
+        _add_box_to_bm(
+            bm_scarf, (0.0, -h * 0.105, h * 0.625), (h * 0.065, h * 0.032, h * 0.16),
+        )
+        bmesh.ops.transform(bm_scarf, matrix=base_m, verts=bm_scarf.verts[-8:])
+        _create_mesh_obj(f"Family_{sp['name']}_Scarf", bm_scarf, sp["scarf"], col, smooth=True)
+
+        # 4. Head (warm skin) + hair / knit beanie
+        head_z = h * 0.845
+        head_r = h * 0.112
+        bmesh.ops.create_icosphere(
+            bm_skin, subdivisions=2, radius=head_r,
+            matrix=base_m @ Matrix.Translation((0.0, 0.0, head_z)),
+        )
+        # Hair cap / long hair in back
+        bmesh.ops.create_icosphere(
+            bm_hair, subdivisions=2, radius=head_r * 1.06,
+            matrix=base_m @ Matrix.Translation((0.0, head_r * 0.18, head_z + head_r * 0.14)),
+        )
+        if sp["long_hair"]:
+            bmesh.ops.create_cone(
+                bm_hair, cap_ends=True, cap_tris=False, segments=10,
+                radius1=head_r * 1.15, radius2=head_r * 0.92, depth=h * 0.18,
+                matrix=base_m @ Matrix.Translation((0.0, head_r * 0.36, head_z - h * 0.06)),
+            )
+
+        if sp["hat"] is not None:
+            bm_hat = bmesh.new()
+            bmesh.ops.create_icosphere(
+                bm_hat, subdivisions=2, radius=head_r * 1.12,
+                matrix=base_m @ Matrix.Translation((0.0, head_r * 0.04, head_z + head_r * 0.42))
+                @ Matrix.Diagonal((1.0, 1.0, 0.85, 1.0)),
+            )
+            if sp["pom"]:
+                bmesh.ops.create_icosphere(
+                    bm_hat, subdivisions=2, radius=head_r * 0.42,
+                    matrix=base_m @ Matrix.Translation((0.0, head_r * 0.05, head_z + head_r * 1.42)),
+                )
+            _create_mesh_obj(f"Family_{sp['name']}_Hat", bm_hat, sp["hat"], col, smooth=True)
+
+        # 5. SEPARATE ANIMATED WAVING RIGHT ARM (origin at shoulder joint, raised upward toward camera!)
+        shoulder_local = Vector((h * 0.135, -h * 0.020, h * 0.655))
+        shoulder_world = base_m @ shoulder_local
+
+        bm_arm = bmesh.new()
+        arm_len = h * 0.255
+        # Arm extends upward (+Z) & slightly forward (-Y) from origin (0,0,0) shoulder pivot
+        bmesh.ops.create_cone(
+            bm_arm, cap_ends=True, cap_tris=False, segments=8,
+            radius1=h * 0.044, radius2=h * 0.036, depth=arm_len,
+            matrix=Matrix.Translation((0.0, -h * 0.025, arm_len * 0.48))
+            @ Matrix.Rotation(math.radians(-12.0), 4, "X"),
+        )
+        # Warm mitten/hand at tip of raised arm
+        bmesh.ops.create_icosphere(
+            bm_arm, subdivisions=1, radius=h * 0.046,
+            matrix=Matrix.Translation((0.0, -h * 0.052, arm_len * 1.02)),
+        )
+        arm_obj = _create_mesh_obj(f"Family_{sp['name']}_WaveArm", bm_arm, sp["coat"], col, smooth=True)
+        arm_obj.location = tuple(shoulder_world)
+        # Base raised wave pose: tilted slightly outward (~22 deg) so waving oscillates naturally
+        arm_obj.rotation_euler = (0.0, math.radians(22.0), yaw)
+
+        wave_arms.append({
+            "obj": arm_obj,
+            "base_yaw": yaw,
+            "phase": sp["phase"],
+            "freq": sp["freq"],
+        })
+
+    _create_mesh_obj("Family_Boots", bm_boots, mats["family_boots"], col, smooth=True)
+    _create_mesh_obj("Family_Heads", bm_skin, mats["family_skin"], col, smooth=True)
+    _create_mesh_obj("Family_Hair", bm_hair, mats["family_hair_brown"], col, smooth=True)
+    return wave_arms
+
+
+# ---------------------------------------------------------------------------
 # 8. Photoreal Optical Glass Dome (AR-Calibrated)
 # ---------------------------------------------------------------------------
 
@@ -1396,6 +1589,7 @@ def build_complete_scene() -> dict:
     build_mariensaeule(mats, col_diorama)
     build_christmas_tree(mats, col_diorama)
     build_christkindlmarkt(mats, col_diorama)
+    family_arms = build_family_figures(mats, col_diorama)
     build_glass_dome(mats, col_globe)
 
     snowflakes = build_snowflakes(mats, col_snow, count=460)
@@ -1405,6 +1599,7 @@ def build_complete_scene() -> dict:
     return {
         "gift_parts": gift_parts,
         "snowflakes": snowflakes,
+        "family_arms": family_arms,
         "collections": {
             "globe": col_globe,
             "diorama": col_diorama,

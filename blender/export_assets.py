@@ -91,6 +91,12 @@ def _verify_glb_animations_and_bounds(glb_path: str):
         )
     print(f"[VERIFY] Snowfall GiftBox scale channels PASS ({len(snowfall_scaled)}/7 present)")
 
+    # Verify Mat_GlassDome uses KHR_materials_transmission for true glossy optical glass in WebGL
+    glass_mat = next((m for m in gltf.get("materials", []) if m.get("name") == "Mat_GlassDome"), None)
+    if not glass_mat or "KHR_materials_transmission" not in glass_mat.get("extensions", {}):
+        raise RuntimeError(f"[MAT FAIL] Mat_GlassDome missing KHR_materials_transmission: {glass_mat}")
+    print("[VERIFY] Mat_GlassDome KHR_materials_transmission PASS")
+
     accessors = gltf.get("accessors", [])
     meshes = gltf.get("meshes", [])
 
@@ -267,16 +273,46 @@ def _aim_camera(cam_obj: bpy.types.Object, loc: tuple, target: tuple, lens: floa
 
 def render_present_poster():
     """
-    Render web/assets/poster.webp at Frame 0: the closed luxury crimson-and-gold
-    present in warm Christkindlmarkt lighting so the webpage never spoils the surprise!
+    Render web/assets/poster.webp at Frame 0 using the EXACT same christkindlmarkt-bokeh.hdr
+    light probe, matching deep pine-green (#071712) backdrop, and exact 36-deg vertical FOV
+    camera as <model-viewer> so loading -> interactive WebGL is completely seamless!
     """
     scene = bpy.context.scene
     scene.frame_set(0)
     _configure_cycles_render(samples=72, res=1080)
+    scene.view_settings.exposure = 0.08
+
+    # Configure World with the exact christkindlmarkt-bokeh.hdr light probe for reflections/lighting
+    # and deep Bavarian pine-green (#071712 linear) for direct camera rays to match the web stage!
+    hdr_path = os.path.join(WEB_ASSETS_DIR, "christkindlmarkt-bokeh.hdr")
+    if os.path.exists(hdr_path) and scene.world:
+        scene.world.use_nodes = True
+        wnt = scene.world.node_tree
+        wnt.nodes.clear()
+
+        out = wnt.nodes.new("ShaderNodeOutputWorld")
+        mix_s = wnt.nodes.new("ShaderNodeMixShader")
+        lp = wnt.nodes.new("ShaderNodeLightPath")
+
+        bg_hdr = wnt.nodes.new("ShaderNodeBackground")
+        bg_hdr.inputs["Strength"].default_value = 1.05
+        env_tex = wnt.nodes.new("ShaderNodeTexEnvironment")
+        env_tex.image = bpy.data.images.load(hdr_path, check_existing=True)
+        wnt.links.new(env_tex.outputs["Color"], bg_hdr.inputs["Color"])
+
+        bg_cam = wnt.nodes.new("ShaderNodeBackground")
+        bg_cam.inputs["Color"].default_value = (0.0022, 0.0085, 0.0055, 1.0)  # matches #071712 stage
+        bg_cam.inputs["Strength"].default_value = 1.0
+
+        wnt.links.new(lp.outputs["Is Camera Ray"], mix_s.inputs["Fac"])
+        wnt.links.new(bg_hdr.outputs["Background"], mix_s.inputs[1])
+        wnt.links.new(bg_cam.outputs["Background"], mix_s.inputs[2])
+        wnt.links.new(mix_s.outputs["Shader"], out.inputs["Surface"])
 
     cam = scene.camera
-    # Frame the full 24cm box + tall sculpted gold bow with warm festive breathing room
-    _aim_camera(cam, (0.28, -0.54, 0.28), (0.0, 0.0, 0.125), lens=50.0)
+    # Exact match to <model-viewer> camera-orbit="27deg 76deg 0.63m", target="0m 0.125m 0m", fov="36deg"
+    # On 36mm square sensor, vertical FOV 36 deg -> lens = 18 / tan(18 deg) = 55.4 mm
+    _aim_camera(cam, (0.28, -0.54, 0.28), (0.0, 0.0, 0.125), lens=55.4)
 
     tmp_png = os.path.join(WEB_ASSETS_DIR, "_poster_present_tmp.png")
     scene.render.image_settings.file_format = "PNG"

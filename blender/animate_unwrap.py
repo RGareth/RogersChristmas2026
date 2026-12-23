@@ -150,32 +150,104 @@ def _compute_settle_z(x: float, y: float) -> float:
 
 
 def _generate_flake_params(snowflakes: list) -> list:
-    """Deterministic per-snowflake physics parameters shared across GLB and USDZ."""
-    rng = random.Random(2028)
+    """
+    Deterministic fluid-vortex & clumping snowflake parameters shared across GLB and USDZ.
+    ~68% of flakes are organized into 42 natural snow clusters/wisps (3-9 flakes per cluster)
+    that swirl together through coherent convective eddies and gradually disperse/settle;
+    ~32% are independent fluttering snow-dust stragglers.
+    """
+    rng = random.Random(2029)
     safe_r = GLOBE_RADIUS - 0.0085
+
+    # Build 42 coherent snow clusters (organic clumping + fluid vortex ribbons)
+    num_clusters = 42
+    clusters = []
+    for c_idx in range(num_clusters):
+        r_start = rng.uniform(0.010, safe_r * 0.80)
+        z_ceil = GLOBE_CENTER_Z + math.sqrt(max(1e-6, safe_r * safe_r - r_start * r_start)) - 0.008
+        z_start = rng.uniform(GROUND_Z + 0.042, max(GROUND_Z + 0.052, z_ceil))
+        angle0 = rng.uniform(0.0, 2.0 * math.pi)
+
+        r_land = rng.uniform(0.006, 0.056)
+        # Coherent dominant counter-clockwise fluid vortex with natural variance
+        vortex_turns = rng.uniform(1.8, 3.6) * (1.0 if c_idx % 5 != 0 else -0.75)
+        angle_land = angle0 + vortex_turns * 2.0 * math.pi * 0.45 + rng.uniform(-0.8, 0.8)
+
+        # Secondary turbulent eddy parameters shared across the cluster
+        eddy_amp = rng.uniform(0.006, 0.015)
+        eddy_freq = rng.uniform(1.6, 3.2)
+        eddy_phase = rng.uniform(0.0, 2.0 * math.pi)
+        updraft_amp = rng.uniform(0.006, 0.016)
+        settle_frac = rng.uniform(0.56, 0.92)
+        # Heavier clumps settle slightly faster than wispy dust clusters
+        is_plump_clump = (c_idx % 3 == 0)
+
+        clusters.append({
+            "r_start": r_start,
+            "z_start": z_start,
+            "angle0": angle0,
+            "r_land": r_land,
+            "angle_land": angle_land,
+            "vortex_turns": vortex_turns,
+            "eddy_amp": eddy_amp,
+            "eddy_freq": eddy_freq,
+            "eddy_phase": eddy_phase,
+            "updraft_amp": updraft_amp,
+            "settle_frac": settle_frac,
+            "is_plump_clump": is_plump_clump,
+        })
+
     params = []
+    n_clustered = int(len(snowflakes) * 0.68)
 
     for idx, flake in enumerate(snowflakes):
         base_scale = flake.scale[0]
-        # Starting position in upper/mid dome for lively swirl
-        r_start = rng.uniform(0.006, safe_r * 0.84)
-        z_ceiling = GLOBE_CENTER_Z + math.sqrt(max(1e-6, safe_r * safe_r - r_start * r_start)) - 0.005
-        z_start = rng.uniform(GROUND_Z + 0.035, max(GROUND_Z + 0.045, z_ceiling))
-        angle0 = rng.uniform(0.0, 2.0 * math.pi)
+        if idx < n_clustered:
+            cl = clusters[idx % num_clusters]
+            # Tight organic clump offset around the cluster's swirling center
+            clump_r_off = rng.uniform(-0.0055, 0.0055)
+            clump_ang_off = rng.uniform(-0.18, 0.18)
+            clump_z_off = rng.uniform(-0.0060, 0.0060)
 
-        # Landing position inside the walkable snow ground radius (<= 0.059 m)
-        r_land = rng.uniform(0.004, 0.058)
-        angle_land = angle0 + rng.uniform(1.4, 3.6) * (1.0 if idx % 2 == 0 else -1.0)
-        x_land = r_land * math.cos(angle_land)
-        y_land = r_land * math.sin(angle_land)
-        z_land = _compute_settle_z(x_land, y_land)
+            r_start = max(0.005, min(safe_r * 0.85, cl["r_start"] + clump_r_off))
+            z_start = max(GROUND_Z + 0.028, min(GLOBE_CENTER_Z + safe_r - 0.006, cl["z_start"] + clump_z_off))
+            angle0 = cl["angle0"] + clump_ang_off
+            r_land = max(0.004, min(0.058, cl["r_land"] + rng.uniform(-0.007, 0.007)))
+            angle_land = cl["angle_land"] + rng.uniform(-0.24, 0.24)
+            x_land = r_land * math.cos(angle_land)
+            y_land = r_land * math.sin(angle_land)
+            z_land = _compute_settle_z(x_land, y_land)
 
-        swirl_dir = 1.0 if (idx % 2 == 0) else -1.0
-        swirl_turns = rng.uniform(1.2, 2.6) * swirl_dir
-        wobble_amp = rng.uniform(0.002, 0.0065)
-        wobble_phase = rng.uniform(0.0, 2.0 * math.pi)
-        # Staggered settle fraction [0.55 .. 0.96] of the snowfall duration
-        settle_frac = rng.uniform(0.55, 0.96)
+            swirl_turns = cl["vortex_turns"] + rng.uniform(-0.14, 0.14)
+            eddy_amp = cl["eddy_amp"] * rng.uniform(0.88, 1.12)
+            eddy_freq = cl["eddy_freq"]
+            eddy_phase = cl["eddy_phase"] + rng.uniform(-0.22, 0.22)
+            updraft_amp = cl["updraft_amp"] * rng.uniform(0.85, 1.15)
+            flutter_amp = rng.uniform(0.0018, 0.0042)
+            flutter_phase = rng.uniform(0.0, 2.0 * math.pi)
+            settle_frac = max(0.48, min(0.96, cl["settle_frac"] + rng.uniform(-0.04, 0.04)))
+            if cl["is_plump_clump"]:
+                base_scale = min(1.85, base_scale * rng.uniform(1.10, 1.32))
+        else:
+            # Independent fine sparkling stragglers dancing lazily in upper eddies
+            r_start = rng.uniform(0.006, safe_r * 0.84)
+            z_ceil = GLOBE_CENTER_Z + math.sqrt(max(1e-6, safe_r * safe_r - r_start * r_start)) - 0.005
+            z_start = rng.uniform(GROUND_Z + 0.036, max(GROUND_Z + 0.046, z_ceil))
+            angle0 = rng.uniform(0.0, 2.0 * math.pi)
+            r_land = rng.uniform(0.004, 0.058)
+            swirl_turns = rng.uniform(1.5, 3.4) * (1.0 if idx % 4 != 0 else -1.0)
+            angle_land = angle0 + swirl_turns * 2.0 * math.pi * 0.4 + rng.uniform(-1.0, 1.0)
+            x_land = r_land * math.cos(angle_land)
+            y_land = r_land * math.sin(angle_land)
+            z_land = _compute_settle_z(x_land, y_land)
+
+            eddy_amp = rng.uniform(0.005, 0.013)
+            eddy_freq = rng.uniform(1.8, 3.6)
+            eddy_phase = rng.uniform(0.0, 2.0 * math.pi)
+            updraft_amp = rng.uniform(0.005, 0.014)
+            flutter_amp = rng.uniform(0.0025, 0.0055)
+            flutter_phase = rng.uniform(0.0, 2.0 * math.pi)
+            settle_frac = rng.uniform(0.68, 0.98)
 
         params.append({
             "flake": flake,
@@ -189,8 +261,12 @@ def _generate_flake_params(snowflakes: list) -> list:
             "y_land": y_land,
             "z_land": z_land,
             "swirl_turns": swirl_turns,
-            "wobble_amp": wobble_amp,
-            "wobble_phase": wobble_phase,
+            "eddy_amp": eddy_amp,
+            "eddy_freq": eddy_freq,
+            "eddy_phase": eddy_phase,
+            "updraft_amp": updraft_amp,
+            "flutter_amp": flutter_amp,
+            "flutter_phase": flutter_phase,
             "settle_frac": settle_frac,
         })
     return params
@@ -330,39 +406,80 @@ def _keyframe_gift_hidden_action(gift_parts: dict, end_frame: int, action_suffix
 
 def _sample_swirl_and_settle(p: dict, u_fall: float, safe_r: float):
     """
-    Evaluate snowflake position at normalized snowfall progress u_fall in [0..1].
-    Starts swirling briskly in upper/mid dome, then gradually decelerates and settles
-    softly onto (x_land, y_land, z_land) by u_fall = p['settle_frac'].
+    Evaluate realistic fluid-vortex snowflake position at normalized progress u_fall in [0..1].
+    Combines:
+      1. Fast initial liquid-shake swirl vortex that smoothly decays via viscous drag
+      2. Coherent convective turbulent eddies shared across snow clumps (organic ribbons & billowing)
+      3. Buoyant updraft gusts + gentle leaf-like lateral flutter before landing softly on roofs/tree/ground
     """
     sf = p["settle_frac"]
     if u_fall >= sf:
         return (p["x_land"], p["y_land"], p["z_land"])
 
-    t = u_fall / sf  # 0.0 (start) -> 1.0 (settled)
-    # Smooth ease-out swirl damping: brisk at start, gently comes to rest
-    ease_t = 1.0 - (1.0 - t) ** 2.2
-    # Vertical descent with gentle upward buoyancy lift at the very beginning (shake burst!)
-    burst_lift = 0.012 * math.sin(min(1.0, t * 4.5) * math.pi) * (1.0 - t)
-    z = p["z_start"] * (1.0 - ease_t) + p["z_land"] * ease_t + burst_lift
+    t = u_fall / sf  # 0.0 (brisk fluid swirl) -> 1.0 (settled)
+    # Viscous fluid drag damping: fast swirl initially, leisurely settling tail
+    ease_t = 1.0 - (1.0 - t) ** 2.35
+    turb_env = (1.0 - t) ** 1.45
+
+    # Buoyant shake updraft + convective eddy vertical wave
+    burst_lift = p["updraft_amp"] * math.sin(min(1.0, t * 3.8) * math.pi) * (1.0 - t)
+    eddy_z = (p["eddy_amp"] * 0.65) * turb_env * math.sin(2.0 * math.pi * p["eddy_freq"] * t + p["eddy_phase"])
+    z = p["z_start"] * (1.0 - ease_t) + p["z_land"] * ease_t + burst_lift + eddy_z
     z = max(p["z_land"], min(GLOBE_CENTER_Z + safe_r - 0.004, z))
 
-    # Radius blends from start orbit to landing radius + damped wobble
-    wobble = p["wobble_amp"] * (1.0 - t) ** 1.5 * math.sin(2.0 * math.pi * 3.0 * t + p["wobble_phase"])
-    r_target = p["r_start"] * (1.0 - ease_t) + p["r_land"] * ease_t + wobble
+    # Coherent radial vortex breathing + individual leaf-like flutter
+    eddy_r = p["eddy_amp"] * turb_env * math.cos(2.0 * math.pi * p["eddy_freq"] * t + p["eddy_phase"])
+    flutter = p["flutter_amp"] * ((1.0 - t) ** 1.2) * math.sin(2.0 * math.pi * 4.5 * t + p["flutter_phase"])
+    r_target = p["r_start"] * (1.0 - ease_t) + p["r_land"] * ease_t + eddy_r + flutter
     max_r_here = math.sqrt(max(1e-6, safe_r * safe_r - (z - GLOBE_CENTER_Z) ** 2)) - 0.003
     r_cur = max(0.002, min(r_target, max_r_here))
 
-    # Angle spirals smoothly into angle_land as swirl energy decays
-    remaining = (1.0 - ease_t)
-    ang = p["angle_land"] - p["swirl_turns"] * 2.0 * math.pi * remaining
+    # Swirling fluid angle + local eddy angular curl
+    remaining = 1.0 - ease_t
+    ang_eddy = 0.28 * turb_env * math.sin(2.0 * math.pi * (p["eddy_freq"] * 0.85) * t + p["eddy_phase"])
+    ang = p["angle_land"] - p["swirl_turns"] * 2.0 * math.pi * remaining + ang_eddy
     return (r_cur * math.cos(ang), r_cur * math.sin(ang), z)
+
+
+def _keyframe_family_waving(family_arms: list, start_frame: int, end_frame: int, action_suffix: str, push_nla_track: str | None = None):
+    """Animate the 4 tiny Family Rogers figures waving warmly toward the camera."""
+    if not family_arms:
+        return
+    step = 6  # 5 Hz sampling -> super smooth waving with minimal keyframes
+    frames = list(range(start_frame, end_frame + 1, step))
+    if frames[-1] != end_frame:
+        frames.append(end_frame)
+
+    for info in family_arms:
+        obj = info["obj"]
+        yaw = info["base_yaw"]
+        phase = info["phase"]
+        freq = info["freq"]
+        act = bpy.data.actions.new(f"{obj.name}_{action_suffix}")
+        if obj.animation_data is None:
+            obj.animation_data_create()
+        obj.animation_data.action = act
+
+        for f in frames:
+            t_sec = f / float(FPS)
+            # Friendly lively wave modulated by a gentle natural pause envelope (waves in 4-5s bursts)
+            burst = 0.45 + 0.55 * math.sin(2.0 * math.pi * 0.14 * t_sec + phase)
+            wave_deg = 22.0 + 20.0 * burst * math.sin(2.0 * math.pi * freq * t_sec + phase)
+            # Subtle forward-back hand tilt for natural charm
+            pitch_deg = 5.0 * math.cos(2.0 * math.pi * freq * t_sec + phase)
+            obj.rotation_euler = (math.radians(pitch_deg), math.radians(wave_deg), yaw)
+            obj.keyframe_insert(data_path="rotation_euler", frame=f)
+
+        _set_action_interp(act, "BEZIER")
+        if push_nla_track:
+            _push_action_to_nla(obj, push_nla_track, act, end_frame)
 
 
 def setup_glb_nla_animations(scene_handles: dict):
     """
     Build TWO named NLA animation tracks across all animated objects for glTF (.glb):
-      1. 'Unwrap'   (0..135, 4.5s): Present unwraps while snow bursts into swirl.
-      2. 'Snowfall' (0..600, 20.0s): Present hidden; snow swirls briskly and settles on ground/roofs/tree.
+      1. 'Unwrap'   (0..135, 4.5s): Present unwraps while snow bursts into swirl & family waves.
+      2. 'Snowfall' (0..600, 20.0s): Present hidden; clumped snow swirls in turbulent eddies & settles while family waves!
     """
     scene = bpy.context.scene
     scene.render.fps = FPS
@@ -371,12 +488,14 @@ def setup_glb_nla_animations(scene_handles: dict):
 
     gift_parts = scene_handles["gift_parts"]
     snowflakes = scene_handles["snowflakes"]
+    family_arms = scene_handles.get("family_arms", [])
     rest_poses = scene_handles.setdefault("gift_rest_poses", _capture_gift_rest_poses(gift_parts))
     flake_params = scene_handles.setdefault("flake_params", _generate_flake_params(snowflakes))
 
     # Clear any prior animation data
     all_gift = [gift_parts["bow"], gift_parts["lid"], gift_parts["bottom"]] + list(gift_parts["walls"].values())
-    for obj in all_gift + snowflakes:
+    all_arms = [a["obj"] for a in family_arms]
+    for obj in all_gift + snowflakes + all_arms:
         _clear_object_anim(obj)
 
     # --- Track 1 (bottom): 'Snowfall' (0..600 = 20.0s) ---
@@ -384,9 +503,11 @@ def setup_glb_nla_animations(scene_handles: dict):
     for obj, act in gift_hidden_acts.items():
         _push_action_to_nla(obj, "Snowfall", act, SNOWFALL_END)
 
+    _keyframe_family_waving(family_arms, 0, SNOWFALL_END, "Snowfall", push_nla_track="Snowfall")
+
     safe_r = GLOBE_RADIUS - 0.0085
-    # Sparse keyframes every 30 frames (21 samples max over 20s -> compact & silky smooth for 460 flakes)
-    snow_frames = list(range(0, SNOWFALL_END + 1, 30))
+    # Sample every 20 frames (31 samples over 20s) for silky-smooth turbulent vortex & clumping ribbons
+    snow_frames = list(range(0, SNOWFALL_END + 1, 20))
     for p in flake_params:
         flake = p["flake"]
         act = bpy.data.actions.new(f"{flake.name}_Snowfall")
@@ -424,7 +545,9 @@ def setup_glb_nla_animations(scene_handles: dict):
     for obj, act in gift_unwrap_acts.items():
         _push_action_to_nla(obj, "Unwrap", act, UNWRAP_END)
 
-    unwrap_snow_frames = [0, 34, 68, 102, 135]
+    _keyframe_family_waving(family_arms, 0, UNWRAP_END, "Unwrap", push_nla_track="Unwrap")
+
+    unwrap_snow_frames = [0, 27, 54, 81, 108, 135]
     for idx, p in enumerate(flake_params):
         flake = p["flake"]
         act = bpy.data.actions.new(f"{flake.name}_Unwrap")
@@ -433,11 +556,12 @@ def setup_glb_nla_animations(scene_handles: dict):
         for f in unwrap_snow_frames:
             u = f / float(UNWRAP_END)
             # Lively swirl burst during unwrap leading seamlessly into Snowfall frame 0!
-            ang = p["angle_land"] - p["swirl_turns"] * 2.0 * math.pi * (1.0 + 0.35 * (1.0 - u))
-            z = p["z_start"] - 0.015 * (1.0 - u) * math.cos(u * math.pi)
+            ang = p["angle_land"] - p["swirl_turns"] * 2.0 * math.pi * (1.0 + 0.42 * (1.0 - u))
+            eddy_r = p["eddy_amp"] * math.cos(p["eddy_phase"]) * u
+            z = p["z_start"] - 0.016 * (1.0 - u) * math.cos(u * math.pi)
             z = max(GROUND_Z + 0.012, min(GLOBE_CENTER_Z + safe_r - 0.005, z))
             max_r_here = math.sqrt(max(1e-6, safe_r * safe_r - (z - GLOBE_CENTER_Z) ** 2)) - 0.003
-            r_cur = min(p["r_start"], max(0.003, max_r_here))
+            r_cur = min(max(0.003, p["r_start"] + eddy_r), max(0.003, max_r_here))
             flake.location = (r_cur * math.cos(ang), r_cur * math.sin(ang), z)
             flake.scale = (sc, sc, sc)
             flake.keyframe_insert(data_path="location", frame=f)
@@ -446,15 +570,15 @@ def setup_glb_nla_animations(scene_handles: dict):
         _push_action_to_nla(flake, "Unwrap", act, UNWRAP_END)
 
     scene.frame_set(0)
-    print("[ANIM] Configured dual NLA tracks for GLB: 'Unwrap' (0..135) and 'Snowfall' (0..600).")
+    print("[ANIM] Configured dual NLA tracks for GLB: 'Unwrap' (0..135) and 'Snowfall' (0..600) with fluid clumping & waving family.")
 
 
 def setup_usdz_single_timeline(scene_handles: dict):
     """
     Build a single continuous 30-second timeline (0..900 at 30 fps) for USDZ:
-      * 0..135   (0.0-4.5s):  Present unwraps once; snowflakes burst into swirl.
-      * 135..780 (4.5-26.0s): Snowflakes swirl briskly, then gradually drift down & settle.
-      * 780..900 (26.0-30.0s): Calm settled snow scene (sparse keyframes for compact USDZ).
+      * 0..135   (0.0-4.5s):  Present unwraps once; snowflakes burst into swirl; family waves.
+      * 135..780 (4.5-26.0s): Clumped snowflakes swirl in turbulent eddies & settle; family waves.
+      * 780..900 (26.0-30.0s): Calm settled snow scene.
     """
     scene = bpy.context.scene
     scene.render.fps = FPS
@@ -463,15 +587,20 @@ def setup_usdz_single_timeline(scene_handles: dict):
 
     gift_parts = scene_handles["gift_parts"]
     snowflakes = scene_handles["snowflakes"]
+    family_arms = scene_handles.get("family_arms", [])
     rest_poses = scene_handles.setdefault("gift_rest_poses", _capture_gift_rest_poses(gift_parts))
     flake_params = scene_handles.setdefault("flake_params", _generate_flake_params(snowflakes))
 
     all_gift = [gift_parts["bow"], gift_parts["lid"], gift_parts["bottom"]] + list(gift_parts["walls"].values())
-    for obj in all_gift + snowflakes:
+    all_arms = [a["obj"] for a in family_arms]
+    for obj in all_gift + snowflakes + all_arms:
         _clear_object_anim(obj)
 
     # 1. Present unwraps 0..135 and stays hidden through 900
     _keyframe_gift_unwrap_action(gift_parts, rest_poses, USDZ_END, "USDZ")
+
+    # 1b. Family Rogers waves warmly throughout the 30s timeline
+    _keyframe_family_waving(family_arms, 0, USDZ_END, "USDZ", push_nla_track=None)
 
     # 2. Snowflakes swirl during unwrap (0..135), then swirl & settle (135..780), then hold calm (780..900)
     safe_r = GLOBE_RADIUS - 0.0085

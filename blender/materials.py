@@ -26,7 +26,10 @@ def _make_pbr_material(
     emission_color=None,
     emission_strength: float = 0.0,
     alpha: float = 1.0,
+    transmission_weight: float = 0.0,
+    ior: float = 1.45,
     specular_ior_level: float = 0.5,
+    backface_culling: bool = False,
     albedo_path: str = None,
     roughness_path: str = None,
     normal_path: str = None,
@@ -47,10 +50,15 @@ def _make_pbr_material(
     bsdf.inputs["Base Color"].default_value = base_color
     bsdf.inputs["Metallic"].default_value = metallic
     bsdf.inputs["Roughness"].default_value = roughness
+    bsdf.inputs["IOR"].default_value = ior
     bsdf.inputs["Specular IOR Level"].default_value = specular_ior_level
     bsdf.inputs["Coat Weight"].default_value = coat_weight
     bsdf.inputs["Coat Roughness"].default_value = coat_roughness
     bsdf.inputs["Alpha"].default_value = alpha
+    if "Transmission Weight" in bsdf.inputs and transmission_weight > 0.0:
+        bsdf.inputs["Transmission Weight"].default_value = transmission_weight
+    if backface_culling:
+        mat.use_backface_culling = True
 
     if emission_color is not None and emission_strength > 0.0:
         bsdf.inputs["Emission Color"].default_value = emission_color
@@ -112,64 +120,71 @@ def create_all_materials() -> dict:
         "Mat_WalnutBase",
         base_color=(0.11, 0.052, 0.024, 1.0),
         metallic=0.0,
-        roughness=0.28,
-        coat_weight=0.55,
-        coat_roughness=0.10,
+        roughness=0.24,
+        coat_weight=0.70,
+        coat_roughness=0.07,
         albedo_path=tex["walnut"]["albedo"],
         roughness_path=tex["walnut"]["roughness"],
         normal_path=tex["walnut"]["normal"],
-        normal_strength=0.75,
+        normal_strength=0.78,
         uv_scale=2.2,
     )
 
     mats["brass"] = _make_pbr_material(
         "Mat_BrushedBrass",
-        base_color=(0.86, 0.68, 0.30, 1.0),
-        metallic=0.94,
-        roughness=0.22,
-        coat_weight=0.22,
-        coat_roughness=0.10,
+        base_color=(0.88, 0.70, 0.31, 1.0),
+        metallic=0.95,
+        roughness=0.18,
+        coat_weight=0.30,
+        coat_roughness=0.08,
     )
 
     mats["brass_dark"] = _make_pbr_material(
         "Mat_BrassPlaqueRecess",
-        base_color=(0.022, 0.014, 0.008, 1.0),
-        metallic=0.25,
-        roughness=0.64,
+        base_color=(0.020, 0.013, 0.007, 1.0),
+        metallic=0.22,
+        roughness=0.66,
     )
 
     mats["gold_bright"] = _make_pbr_material(
         "Mat_GoldStatue",
-        base_color=(0.98, 0.80, 0.28, 1.0),
+        base_color=(0.98, 0.81, 0.29, 1.0),
         metallic=0.98,
-        roughness=0.14,
-        coat_weight=0.28,
+        roughness=0.12,
+        coat_weight=0.35,
+        coat_roughness=0.05,
     )
 
-    # --- Photoreal Optical Glass Dome (exact AR-calibrated optical glass spec) ---
+    # --- True Physical Glossy Optical Glass Dome (KHR_materials_transmission for WebGL/GLB) ---
+    # Uses Transmission Weight=0.97 + Alpha=1.0 + Coat=1.0 + IOR=1.50 so <model-viewer> renders
+    # full-strength crisp Fresnel bokeh reflections on the sphere instead of a flat alpha-blended veil!
+    # (Apple AR Quick Look USDZ keeps its dedicated UsdPreviewSurface override via embed_usdz_audio.py.)
     mats["glass_dome"] = _make_pbr_material(
         "Mat_GlassDome",
-        base_color=(0.78, 0.88, 0.96, 1.0),
+        base_color=(0.97, 0.99, 1.0, 1.0),
         metallic=0.0,
-        roughness=0.03,
+        roughness=0.015,
         coat_weight=1.0,
-        coat_roughness=0.02,
-        specular_ior_level=1.0,
-        alpha=0.14,
+        coat_roughness=0.012,
+        transmission_weight=0.97,
+        ior=1.50,
+        specular_ior_level=0.95,
+        alpha=1.0,
+        backface_culling=True,
     )
 
     # --- Marienplatz Diorama ---
     mats["snow"] = _make_pbr_material(
         "Mat_Snow",
-        base_color=(0.92, 0.94, 0.98, 1.0),
+        base_color=(0.93, 0.95, 0.99, 1.0),
         metallic=0.0,
-        roughness=0.46,
-        coat_weight=0.18,
-        coat_roughness=0.22,
+        roughness=0.40,
+        coat_weight=0.32,
+        coat_roughness=0.16,
         albedo_path=tex["snow"]["albedo"],
         roughness_path=tex["snow"]["roughness"],
         normal_path=tex["snow"]["normal"],
-        normal_strength=0.45,
+        normal_strength=0.48,
         uv_scale=3.0,
     )
 
@@ -407,11 +422,11 @@ def create_all_materials() -> dict:
 
     mats["gold_ribbon"] = _make_pbr_material(
         "Mat_ChampagneGoldRibbon",
-        base_color=(0.95, 0.80, 0.42, 1.0),
-        metallic=0.90,
-        roughness=0.18,
-        coat_weight=0.45,
-        coat_roughness=0.08,
+        base_color=(0.96, 0.81, 0.43, 1.0),
+        metallic=0.92,
+        roughness=0.15,
+        coat_weight=0.55,
+        coat_roughness=0.06,
     )
 
     mats["gift_tag"] = _make_pbr_material(
@@ -419,6 +434,63 @@ def create_all_materials() -> dict:
         base_color=(0.96, 0.92, 0.83, 1.0),
         metallic=0.0,
         roughness=0.62,
+    )
+
+    # --- Family Rogers Miniature Winter Figures (next to the Christmas tree) ---
+    mats["family_skin"] = _make_pbr_material(
+        "Mat_FamilySkin",
+        base_color=(0.86, 0.67, 0.54, 1.0),
+        metallic=0.0,
+        roughness=0.52,
+    )
+    mats["family_coat_dad"] = _make_pbr_material(
+        "Mat_CoatDadNavy",
+        base_color=(0.045, 0.085, 0.165, 1.0),
+        metallic=0.0,
+        roughness=0.74,
+    )
+    mats["family_coat_mom"] = _make_pbr_material(
+        "Mat_CoatMomCranberry",
+        base_color=(0.48, 0.055, 0.085, 1.0),
+        metallic=0.0,
+        roughness=0.68,
+    )
+    mats["family_coat_girl"] = _make_pbr_material(
+        "Mat_CoatGirlTeal",
+        base_color=(0.06, 0.29, 0.25, 1.0),
+        metallic=0.0,
+        roughness=0.66,
+    )
+    mats["family_coat_boy"] = _make_pbr_material(
+        "Mat_CoatBoyCamel",
+        base_color=(0.50, 0.34, 0.18, 1.0),
+        metallic=0.0,
+        roughness=0.72,
+    )
+    mats["family_scarf_cream"] = _make_pbr_material(
+        "Mat_ScarfCream",
+        base_color=(0.93, 0.88, 0.78, 1.0),
+        metallic=0.0,
+        roughness=0.82,
+    )
+    mats["family_scarf_burgundy"] = _make_pbr_material(
+        "Mat_ScarfBurgundy",
+        base_color=(0.56, 0.07, 0.10, 1.0),
+        metallic=0.0,
+        roughness=0.80,
+    )
+    mats["family_hair_brown"] = _make_pbr_material(
+        "Mat_HairBrown",
+        base_color=(0.14, 0.085, 0.048, 1.0),
+        metallic=0.0,
+        roughness=0.58,
+    )
+    mats["family_boots"] = _make_pbr_material(
+        "Mat_WinterBoots",
+        base_color=(0.05, 0.04, 0.035, 1.0),
+        metallic=0.0,
+        roughness=0.45,
+        coat_weight=0.25,
     )
 
     return mats
