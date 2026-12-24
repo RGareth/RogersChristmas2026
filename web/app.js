@@ -24,10 +24,25 @@
       orbit: '27deg 76deg 0.63m',
       target: '0m 0.125m 0m',
     },
-    // Reveals the ENTIRE snow globe + walnut base + embossed "MÜNCHEN" nameplate cleanly
+    // Step 1: Full snow globe reveal as gift box unfolds
     revealed: {
-      orbit: '6deg 79deg 0.44m',
-      target: '0m 0.092m 0m',
+      orbit: '6deg 76deg 0.44m',
+      target: '0m 0.095m 0m',
+    },
+    // Step 2: Tour left — Frauenkirche twin onion domes, Alter Peter & Christmas tree
+    tourLeft: {
+      orbit: '-34deg 71deg 0.34m',
+      target: '-0.014m 0.098m 0.004m',
+    },
+    // Step 3: Tour right — Neues Rathaus clock tower & glowing Christkindlmarkt stalls
+    tourRight: {
+      orbit: '36deg 72deg 0.34m',
+      target: '0.015m 0.092m 0.002m',
+    },
+    // Step 4: Hero finale — 4 waving Family Rogers mini figures + embossed "MÜNCHEN" nameplate
+    tourFinale: {
+      orbit: '3deg 80deg 0.40m',
+      target: '0.002m 0.078m 0.010m',
     },
   };
 
@@ -511,12 +526,40 @@
     playToken: 0,
   };
 
-  let unwrapZoomTimer = null;
+  let cameraTourTimers = [];
+  let cameraTourToken = 0;
+
+  function cancelCameraTour() {
+    cameraTourToken += 1;
+    for (const id of cameraTourTimers) {
+      clearTimeout(id);
+    }
+    cameraTourTimers = [];
+  }
+
+  function scheduleCameraTour() {
+    cancelCameraTour();
+    const myTour = cameraTourToken;
+    const stops = [
+      { delayMs: 1600, preset: 'revealed' },    // Zoom into full snow globe as walls unfold
+      { delayMs: 5400, preset: 'tourLeft' },    // Sweep left past Frauenkirche, Alter Peter & tree
+      { delayMs: 8800, preset: 'tourRight' },   // Sweep right past Neues Rathaus & market stalls
+      { delayMs: 12200, preset: 'tourFinale' }, // Settle on 4 waving mini people + "MÜNCHEN" label
+    ];
+    for (const stop of stops) {
+      const id = setTimeout(() => {
+        if (cameraTourToken !== myTour) return;
+        if (animState.phase === 'wrapped') return;
+        applyCameraPreset(stop.preset, false);
+      }, stop.delayMs);
+      cameraTourTimers.push(id);
+    }
+  }
 
   function syncDockCTA() {
     const isWrapped = animState.phase === 'wrapped';
     if (viewportCaption) {
-      viewportCaption.textContent = isWrapped ? 'A Gift Waiting For You' : 'Munich Christmas Snow Globe';
+      viewportCaption.textContent = 'A special Spatial Gift Waiting For You';
     }
     if (primaryCtaLabel) {
       primaryCtaLabel.textContent = isWrapped ? 'Tap to Unwrap Present' : 'Place Present in AR';
@@ -591,7 +634,7 @@
     if (!viewer) return;
     resolveAnimationNames();
 
-    clearTimeout(unwrapZoomTimer);
+    cancelCameraTour();
     animState.phase = 'unwrapping';
     setShakeEnabled(false);
     syncDockCTA();
@@ -602,20 +645,14 @@
       playClipOnce(animState.unwrapName);
     }
 
-    const tokenAtStart = animState.playToken;
-    unwrapZoomTimer = setTimeout(() => {
-      if (animState.phase === 'unwrapping' && animState.playToken === tokenAtStart) {
-        applyCameraPreset('revealed', false);
-      }
-    }, 1600);
+    // Choreographed web-only 3D camera tour: reveal zoom -> buildings tour -> 4 mini people & "MÜNCHEN"
+    // Automatically cancels if the user drags/touches/scrolls to orbit manually.
+    scheduleCameraTour();
   }
 
   function startSnowfallOnce() {
     if (!viewer) return;
     resolveAnimationNames();
-
-    clearTimeout(unwrapZoomTimer);
-    applyCameraPreset('revealed', false);
 
     if (!animState.snowfallName) {
       animState.phase = 'settled';
@@ -718,6 +755,10 @@
       spatialAudio.updateFromCamera();
     });
 
+    // If the user grabs, touches, or scrolls the 3D globe manually, immediately yield camera control
+    viewer.addEventListener('pointerdown', cancelCameraTour, { passive: true });
+    viewer.addEventListener('wheel', cancelCameraTour, { passive: true });
+
     viewer.addEventListener('finished', handleAnimationClipComplete);
     viewer.addEventListener('loop', handleAnimationClipComplete);
 
@@ -743,6 +784,7 @@
     const now = Date.now();
     if (now - lastShakeAt < 900) return;
     lastShakeAt = now;
+    cancelCameraTour();
 
     if (viewerStage) {
       viewerStage.classList.remove('is-shaking');
