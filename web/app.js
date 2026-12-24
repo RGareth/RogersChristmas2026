@@ -39,10 +39,15 @@
       orbit: '36deg 72deg 0.34m',
       target: '0.015m 0.092m 0.002m',
     },
-    // Step 4: Hero finale — 4 waving Family Rogers mini figures + embossed "MÜNCHEN" nameplate
+    // Step 4: Close-up hero shot on the 4 waving Family Rogers mini figures + "MÜNCHEN" nameplate
+    tourFamilyClose: {
+      orbit: '3deg 81deg 0.28m',
+      target: '0.002m 0.056m 0.025m',
+    },
+    // Step 5: Graceful pull-back framing the complete snow globe & "MÜNCHEN" nameplate
     tourFinale: {
-      orbit: '3deg 80deg 0.40m',
-      target: '0.002m 0.078m 0.010m',
+      orbit: '5deg 79deg 0.43m',
+      target: '0m 0.088m 0m',
     },
   };
 
@@ -179,7 +184,7 @@
 
     if (compatNote && platform.isMobileAR) {
       compatNote.innerHTML =
-        'Drag to orbit your gift and hear spatial music follow your view, or tap <strong>Place Present in AR</strong> to set it right on your table.';
+        'Drag to look around, or tap <strong>Place in AR</strong> to set it right on your table.';
     }
 
     if (audioTip) {
@@ -541,10 +546,11 @@
     cancelCameraTour();
     const myTour = cameraTourToken;
     const stops = [
-      { delayMs: 1600, preset: 'revealed' },    // Zoom into full snow globe as walls unfold
-      { delayMs: 5400, preset: 'tourLeft' },    // Sweep left past Frauenkirche, Alter Peter & tree
-      { delayMs: 8800, preset: 'tourRight' },   // Sweep right past Neues Rathaus & market stalls
-      { delayMs: 12200, preset: 'tourFinale' }, // Settle on 4 waving mini people + "MÜNCHEN" label
+      { delayMs: 1600, preset: 'revealed' },         // Zoom into full snow globe as walls unfold
+      { delayMs: 5400, preset: 'tourLeft' },         // Sweep left past Frauenkirche, Alter Peter & tree
+      { delayMs: 8800, preset: 'tourRight' },        // Sweep right past Neues Rathaus & market stalls
+      { delayMs: 12200, preset: 'tourFamilyClose' }, // Close-up on the 4 waving mini people & "MÜNCHEN" label
+      { delayMs: 15200, preset: 'tourFinale' },      // Pull back smoothly to full snow globe after a moment
     ];
     for (const stop of stops) {
       const id = setTimeout(() => {
@@ -559,10 +565,10 @@
   function syncDockCTA() {
     const isWrapped = animState.phase === 'wrapped';
     if (viewportCaption) {
-      viewportCaption.textContent = 'A special Spatial Gift Waiting For You';
+      viewportCaption.textContent = 'A special spatial gift waiting for you';
     }
     if (primaryCtaLabel) {
-      primaryCtaLabel.textContent = isWrapped ? 'Tap to Unwrap Present' : 'Place Present in AR';
+      primaryCtaLabel.textContent = isWrapped ? 'Tap to Unwrap' : 'Place in AR';
     }
     if (primaryCtaIcon) {
       primaryCtaIcon.innerHTML = isWrapped ? ICON_GIFT : ICON_AR_CUBE;
@@ -717,7 +723,7 @@
       if (progressFill) progressFill.style.width = `${pct}%`;
       if (progressLabel) {
         progressLabel.textContent =
-          pct >= 100 ? 'Your Christmas present is ready!' : `Preparing your Christmas present… ${pct}%`;
+          pct >= 100 ? 'Your gift is ready!' : `Loading your gift… ${pct}%`;
       }
       if (pct >= 100 && progressWrap) {
         setTimeout(() => progressWrap.classList.add('hide'), 350);
@@ -942,8 +948,8 @@
     btnNativeShare.addEventListener('click', async () => {
       try {
         await navigator.share({
-          title: 'Christmas 2026 — A Gift From Munich',
-          text: 'Unwrap this interactive Munich Christmas Snow Globe in AR — from Family Rogers!',
+          title: 'Christmas 2026 · A Gift From Munich',
+          text: 'Unwrap this interactive Munich Christmas Snow Globe in AR, from Family Rogers!',
           url: window.location.href,
         });
       } catch (_) {}
