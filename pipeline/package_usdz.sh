@@ -22,9 +22,14 @@ if [[ ! -f "${RAW_USDZ}" ]]; then
 fi
 
 echo "==> Packaging USDZ with 3D SpatialAudio (ChristmasMusic + MunichChimes + FamilyVoices) & optical glass override..."
+# Note: root Xform in munich-snowglobe-raw.usdc applies rotateXYZ=(-90,0,0) (Z-up -> Y-up),
+# so local coordinates inside over "root" are in Blender Z-up meters:
+#   ChristmasMusic: (0.0, 0.0, 0.10)  -> exact 3D center of the glass globe
+#   MunichChimes:   (-0.02, 0.02, 0.12) -> Frauenkirche bell towers inside the globe
+#   FamilyVoices:   (0.002, -0.034, 0.055) -> exact spot of the 4 tiny waving figures
 VOICES_ARGS=()
 if [[ -f "${VOICES_M4A}" ]]; then
-  VOICES_ARGS+=(--voices "${VOICES_M4A}" --voices-gain 1.0 --voices-position "0.002,0.055,0.033")
+  VOICES_ARGS+=(--voices "${VOICES_M4A}" --voices-gain 1.0 --voices-position "0.002,-0.034,0.055")
 fi
 
 python3 "${REPO_ROOT}/pipeline/embed_usdz_audio.py" \
@@ -33,9 +38,9 @@ python3 "${REPO_ROOT}/pipeline/embed_usdz_audio.py" \
   --chimes "${CHIMES_M4A}" \
   "${VOICES_ARGS[@]}" \
   --gain 0.0 \
-  --position "0.0,0.10,0.02" \
+  --position "0.0,0.0,0.10" \
   --chimes-gain -1.5 \
-  --chimes-position "-0.045,0.145,-0.02" \
+  --chimes-position "-0.02,0.02,0.12" \
   --max-mb 18.0 \
   --output "${OUT_USDZ}"
 
