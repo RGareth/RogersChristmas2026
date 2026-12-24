@@ -41,7 +41,7 @@
     },
     // Step 4: Close-up hero shot on the 4 waving Family Rogers mini figures + "MÜNCHEN" nameplate
     tourFamilyClose: {
-      orbit: '3deg 81deg 0.28m',
+      orbit: '3deg 81deg 0.18m',
       target: '0.002m 0.056m 0.025m',
     },
     // Step 5: Graceful pull-back framing the complete snow globe & "MÜNCHEN" nameplate
