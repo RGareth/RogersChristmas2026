@@ -1,13 +1,10 @@
 /**
- * Munich Christmas Snow Globe — WebAR Controller
- * Handles:
- * - Crisp hero camera framing on load & smooth close-up framing on Snowfall reveal
- * - Cross-platform AR launch (iOS/iPadOS/visionOS Quick Look + Android Scene Viewer with spatial sound)
- * - No-spoiler initial state + one-shot Unwrap -> one-shot Snowfall (never loops back to gift box)
- * - Rock-solid HTML5 <audio> playback unlocked synchronously on tap, progressively enhanced
- *   with a real-time Web Audio HRTF PannerNode driven by <model-viewer> camera-change orbit
- * - "Shake Globe" button + physical phone shake (DeviceMotionEvent with iOS 13+ permission)
- * - QR sharing modal & subtle snowfall canvas backdrop
+ * Christmas 2026 — A Gift From Munich (WebAR Controller)
+ * Combines the Apple Spatial / visionOS frosted single-column UI with the real
+ * 3D <model-viewer> AR preview, one-shot Unwrap -> Snowfall state machine,
+ * stereo-preserving 3D orchestral + tiny Family Rogers audio, physical & button
+ * Shake Globe action, golden sparkle burst, and cross-platform AR Quick Look /
+ * Android Scene Viewer launch.
  */
 (function () {
   'use strict';
@@ -37,32 +34,38 @@
   // DOM references
   const viewerStage = document.getElementById('viewer-stage');
   const viewer = document.getElementById('globe-viewer');
+  const burstCanvas = document.getElementById('burst-canvas');
   const quickLookAnchor = document.getElementById('quicklook-anchor');
   const progressWrap = document.getElementById('progress-wrap');
   const progressFill = document.getElementById('progress-fill');
   const progressLabel = document.getElementById('progress-label');
+
   const statusToast = document.getElementById('status-toast');
+  const statusToastText = document.getElementById('status-toast-text');
+  const btnDismissToast = document.getElementById('btn-dismiss-toast');
+
+  const viewportCaption = document.getElementById('viewport-caption');
   const platformLabel = document.getElementById('platform-label');
   const compatNote = document.getElementById('compat-note');
   const audioTip = document.getElementById('audio-tip');
 
-  const unwrapOverlay = document.getElementById('unwrap-overlay');
-  const btnUnwrap = document.getElementById('btn-unwrap');
-  const btnUnwrapLabel = document.getElementById('btn-unwrap-label');
-
-  const btnAR = document.getElementById('btn-ar');
+  const btnPrimaryCta = document.getElementById('btn-primary-cta');
+  const primaryCtaIcon = document.getElementById('primary-cta-icon');
+  const primaryCtaLabel = document.getElementById('primary-cta-label');
   const btnARCorner = document.getElementById('btn-ar-corner');
-  const btnARTag = document.getElementById('btn-ar-tag');
   const btnShake = document.getElementById('btn-shake');
   const btnReplay = document.getElementById('btn-replay');
   const btnMusic = document.getElementById('btn-music');
+  const audioIconWrap = document.getElementById('audio-icon-wrap');
   const btnMusicLabel = document.getElementById('btn-music-label');
   const btnShare = document.getElementById('btn-share');
+  const btnShareSecondary = document.getElementById('btn-share-secondary');
 
   const christmasAudio = document.getElementById('christmas-audio');
   const shakeAudio = document.getElementById('shake-audio');
 
   const qrDialog = document.getElementById('qr-dialog');
+  const qrDialogTitle = document.getElementById('qr-dialog-title');
   const qrDialogDesc = document.getElementById('qr-dialog-desc');
   const qrContainer = document.getElementById('qr-container');
   const qrUrlDisplay = document.getElementById('qr-url-display');
@@ -70,16 +73,49 @@
   const btnCopyLink = document.getElementById('btn-copy-link');
   const btnNativeShare = document.getElementById('btn-native-share');
 
+  const ICON_GIFT =
+    '<path d="M20 12v10H4V12" />' +
+    '<path d="M2 7h20v5H2z" />' +
+    '<path d="M12 22V7" />' +
+    '<path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z" />' +
+    '<path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z" />';
+
+  const ICON_AR_CUBE =
+    '<path d="M12 2L3 7v10l9 5 9-5V7l-9-5z" />' +
+    '<path d="M3 7l9 5 9-5" />' +
+    '<path d="M12 22V12" />';
+
+  const ICON_AUDIO_MUTED =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M11 5L6 9H2v6h4l5 4V5z" />' +
+    '<path d="M23 9l-6 6M17 9l6 6" />' +
+    '</svg>';
+
+  const ICON_AUDIO_WAVE =
+    '<span class="audio-wave" aria-hidden="true"><span></span><span></span><span></span><span></span></span>';
+
   let toastTimer = null;
 
-  function showToast(message, durationMs = 3400) {
-    if (!statusToast) return;
-    statusToast.textContent = message;
+  function showToast(messageHtml, durationMs = 4200, isHtml = false) {
+    if (!statusToast || !statusToastText) return;
+    if (isHtml) {
+      statusToastText.innerHTML = messageHtml;
+    } else {
+      statusToastText.textContent = messageHtml;
+    }
     statusToast.classList.add('visible');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      statusToast.classList.remove('visible');
-    }, durationMs);
+    toastTimer = setTimeout(hideToast, durationMs);
+  }
+
+  function hideToast() {
+    if (!statusToast) return;
+    statusToast.classList.remove('visible');
+    clearTimeout(toastTimer);
+  }
+
+  if (btnDismissToast) {
+    btnDismissToast.addEventListener('click', hideToast);
   }
 
   /* ------------------------------------------------------------------------
@@ -114,18 +150,21 @@
   const platform = detectPlatform();
 
   function updatePlatformBadges() {
-    if (platform.isVisionOS) {
-      platformLabel.textContent = 'Apple Vision Pro · AR Quick Look Ready';
-      compatNote.textContent = 'Tap "Place Present in AR" for Spatial AR Quick Look with embedded music';
-    } else if (platform.isIOS) {
-      platformLabel.textContent = 'iPhone / iPad · AR Quick Look Ready';
-      compatNote.textContent = 'Tap "Place Present in AR" to place on your table or floor with spatial audio';
-    } else if (platform.isAndroid) {
-      platformLabel.textContent = 'Android · Google Scene Viewer Ready';
-      compatNote.textContent = 'Tap "Place Present in AR" to launch Google Scene Viewer with Christmas music';
-    } else {
-      platformLabel.textContent = 'Desktop Preview · Scan QR for Mobile AR';
-      compatNote.textContent = 'iPhone, iPad, Apple Vision Pro & Android — scan QR to view in AR';
+    if (platformLabel) {
+      if (platform.isVisionOS) {
+        platformLabel.textContent = 'Apple Vision Pro · Spatial AR Quick Look Ready';
+      } else if (platform.isIOS) {
+        platformLabel.textContent = 'iPhone / iPad · Apple AR Quick Look Ready';
+      } else if (platform.isAndroid) {
+        platformLabel.textContent = 'Android · Google Scene Viewer AR Ready';
+      } else {
+        platformLabel.textContent = 'iPhone · iPad · Apple Vision Pro · Android';
+      }
+    }
+
+    if (compatNote && platform.isMobileAR) {
+      compatNote.innerHTML =
+        'Drag to orbit your gift and hear spatial music follow your view, or tap <strong>Place Present in AR</strong> to set it right on your table.';
     }
 
     if (audioTip) {
@@ -136,9 +175,6 @@
   /* ------------------------------------------------------------------------
      2. Hi-Fi Stereo-Preserving Spatial Audio (HTML5 <audio> + StereoPannerNode
         + smooth distance GainNode + zero-click Web Audio shake SFX buffer)
-        NOTE: christmas_loop.mp3 is already a 48kHz 3D binaural stereo orchestra;
-        using StereoPannerNode preserves full stereo width and clarity (avoiding
-        mono-collapsing HRTF PannerNode comb-filtering / "AM radio" coloration).
      ------------------------------------------------------------------------ */
   const spatialAudio = {
     ctx: null,
@@ -192,7 +228,6 @@
             this.updateFromCamera();
             this.preloadShakeBuffer();
           } catch (_) {
-            // Fall back safely to raw HTML5 <audio> output
             this.failed = true;
           }
         };
@@ -202,9 +237,7 @@
         } else if (typeof this.ctx.resume === 'function') {
           const p = this.ctx.resume();
           if (p && typeof p.then === 'function') {
-            p.then(connectGraph).catch(() => {
-              // Keep raw HTML5 <audio> playing untouched
-            });
+            p.then(connectGraph).catch(() => {});
           }
         }
       } catch (_) {
@@ -253,9 +286,7 @@
         const theta = Number.isFinite(orbit.theta) ? orbit.theta : 0;
         const rawRadius = Number.isFinite(orbit.radius) ? orbit.radius : 0.44;
 
-        // Subtle, natural stereo perspective shift as user orbits around the snow globe
         const pan = Math.max(-0.35, Math.min(0.35, -Math.sin(theta) * 0.28));
-        // Gentle proximity gain: closer zoom feels slightly more intimate
         const distGain = Math.max(0.78, Math.min(1.06, 0.98 - (rawRadius - 0.44) * 0.35));
 
         const now = this.ctx.currentTime;
@@ -265,9 +296,7 @@
         if (this.gainNode && this.gainNode.gain) {
           this.gainNode.gain.setTargetAtTime(distGain, now, 0.08);
         }
-      } catch (_) {
-        // Ignore transient orbit read errors
-      }
+      } catch (_) {}
     },
   };
 
@@ -275,15 +304,16 @@
     isPlaying: false,
 
     updateUI() {
-      if (!btnMusic || !btnMusicLabel) return;
-      btnMusic.setAttribute('aria-pressed', String(this.isPlaying));
-      btnMusicLabel.textContent = this.isPlaying ? 'Spatial Audio On' : 'Spatial Audio Off';
+      if (btnMusic) btnMusic.setAttribute('aria-pressed', String(this.isPlaying));
+      if (audioIconWrap) {
+        audioIconWrap.classList.toggle('is-active', this.isPlaying);
+        audioIconWrap.innerHTML = this.isPlaying ? ICON_AUDIO_WAVE : ICON_AUDIO_MUTED;
+      }
+      if (btnMusicLabel) {
+        btnMusicLabel.textContent = this.isPlaying ? 'Playing' : 'Audio';
+      }
     },
 
-    /**
-     * MUST be invoked synchronously inside a click/tap handler so iOS Safari
-     * and desktop browsers unlock HTML5 audio immediately.
-     */
     playSync() {
       if (!christmasAudio) return;
       christmasAudio.volume = 0.92;
@@ -299,7 +329,6 @@
       this.isPlaying = true;
       this.updateUI();
 
-      // Progressively enhance with HRTF 3D spatial PannerNode once playing
       if (playPromise && typeof playPromise.then === 'function') {
         playPromise
           .then(() => {
@@ -310,7 +339,7 @@
           .catch(() => {
             this.isPlaying = false;
             this.updateUI();
-            showToast('Tap "Spatial Audio Off" to enable Christmas music.');
+            showToast('Tap Audio to enable Christmas music.');
           });
       } else {
         spatialAudio.attachIfPossible();
@@ -329,6 +358,9 @@
         this.pause();
       } else {
         this.playSync();
+        if (platform.isIOS) {
+          showToast('Turn off <strong>Silent Mode</strong> on iPhone to hear spatial music.', 4600, true);
+        }
       }
     },
   };
@@ -346,7 +378,6 @@
   }
 
   function playShakeSfxSync() {
-    // Prefer zero-click decoded Web Audio buffer when AudioContext is active
     if (spatialAudio.playShakeBuffer()) return;
     if (!shakeAudio) return;
     try {
@@ -357,13 +388,67 @@
       if (p && typeof p.catch === 'function') {
         p.catch(() => {});
       }
-    } catch (_) {
-      // Ignore if audio not yet unlocked
-    }
+    } catch (_) {}
   }
 
   /* ------------------------------------------------------------------------
-     3. Cross-Platform AR Launcher
+     3. Golden Sparkle Burst Canvas on Unwrap
+     ------------------------------------------------------------------------ */
+  let burstParticles = [];
+
+  function triggerSparkleBurst() {
+    if (!burstCanvas) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ctx = burstCanvas.getContext('2d');
+    if (!ctx) return;
+
+    const rect = burstCanvas.getBoundingClientRect();
+    burstCanvas.width = Math.max(200, Math.floor(rect.width));
+    burstCanvas.height = Math.max(200, Math.floor(rect.height));
+    const cx = burstCanvas.width / 2;
+    const cy = burstCanvas.height / 2;
+
+    burstParticles = Array.from({ length: 44 }, () => {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 2.2 + Math.random() * 6.4;
+      return {
+        x: cx,
+        y: cy,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        size: 1.6 + Math.random() * 3.4,
+        life: 1,
+        decay: 0.018 + Math.random() * 0.018,
+        color: Math.random() > 0.3 ? '#F4E0B5' : '#FFFFFF',
+      };
+    });
+
+    function animateBurst() {
+      ctx.clearRect(0, 0, burstCanvas.width, burstCanvas.height);
+      burstParticles = burstParticles.filter((p) => p.life > 0);
+      for (const p of burstParticles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vx *= 0.96;
+        p.vy *= 0.96;
+        p.life -= p.decay;
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      if (burstParticles.length > 0) {
+        requestAnimationFrame(animateBurst);
+      }
+    }
+
+    requestAnimationFrame(animateBurst);
+  }
+
+  /* ------------------------------------------------------------------------
+     4. Cross-Platform AR Launcher
      ------------------------------------------------------------------------ */
   function buildAndroidSceneViewerIntent() {
     const glbUrl = new URL(ASSETS.glb, window.location.href).href;
@@ -387,7 +472,6 @@
   }
 
   function launchAR() {
-    // Pause web audio so it never overlaps with Scene Viewer sound= or USDZ SpatialAudio
     if (musicController.isPlaying) {
       musicController.pause();
     }
@@ -408,15 +492,15 @@
       return;
     }
 
-    // Desktop fallback: open QR modal with tailored prompt
     openQRModal(
-      'Scan this QR code with your iPhone, iPad, Apple Vision Pro, or Android phone to place the snow globe in your room in AR.'
+      'Place in AR',
+      'Scan this QR code with your iPhone, iPad, Apple Vision Pro, or Android camera to place the snow globe on your table in AR.'
     );
   }
 
   /* ------------------------------------------------------------------------
-     4. Camera Framing & Animation State Machine
-        Wrapped -> Unwrap (1x) -> Snowfall (1x, smooth close-up hero framing)
+     5. Camera Framing & Animation State Machine
+        Wrapped -> Unwrap (1x) -> Snowfall (1x, full globe + "MÜNCHEN" plaque)
      ------------------------------------------------------------------------ */
   const animState = {
     modelLoaded: false,
@@ -426,6 +510,21 @@
     snowfallName: null,
     playToken: 0,
   };
+
+  let unwrapZoomTimer = null;
+
+  function syncDockCTA() {
+    const isWrapped = animState.phase === 'wrapped';
+    if (viewportCaption) {
+      viewportCaption.textContent = isWrapped ? 'A Gift Waiting For You' : 'Munich Christmas Snow Globe';
+    }
+    if (primaryCtaLabel) {
+      primaryCtaLabel.textContent = isWrapped ? 'Tap to Unwrap Present' : 'Place Present in AR';
+    }
+    if (primaryCtaIcon) {
+      primaryCtaIcon.innerHTML = isWrapped ? ICON_GIFT : ICON_AR_CUBE;
+    }
+  }
 
   function applyCameraPreset(presetName, jump = false) {
     if (!viewer) return;
@@ -465,17 +564,6 @@
     }
   }
 
-  function hideUnwrapOverlay() {
-    if (unwrapOverlay) {
-      unwrapOverlay.classList.add('is-hidden');
-    }
-  }
-
-  /**
-   * Reliably switch <model-viewer> to a named animation clip and play it EXACTLY ONCE.
-   * Must await viewer.updateComplete after changing animationName so LitElement's async
-   * updated() cycle does not replace the Three.js AnimationAction and reset repetitions to Infinity.
-   */
   async function playClipOnce(clipName) {
     if (!viewer || !clipName) return;
     const token = ++animState.playToken;
@@ -491,7 +579,6 @@
       await viewer.updateComplete;
     }
 
-    // Abort if a newer playback request superseded this one
     if (token !== animState.playToken) return;
 
     viewer.currentTime = 0;
@@ -500,8 +587,6 @@
     }
   }
 
-  let unwrapZoomTimer = null;
-
   function startUnwrapAnimation() {
     if (!viewer) return;
     resolveAnimationNames();
@@ -509,15 +594,14 @@
     clearTimeout(unwrapZoomTimer);
     animState.phase = 'unwrapping';
     setShakeEnabled(false);
-    hideUnwrapOverlay();
+    syncDockCTA();
     applyCameraPreset('wrapped', false);
+    triggerSparkleBurst();
 
     if (animState.unwrapName) {
       playClipOnce(animState.unwrapName);
     }
 
-    // Begin a slow, cinematic glide into the full snow globe + "MÜNCHEN" nameplate
-    // right as the lid lifts and the walls start folding open (~1.6s into the 4.5s unwrap)
     const tokenAtStart = animState.playToken;
     unwrapZoomTimer = setTimeout(() => {
       if (animState.phase === 'unwrapping' && animState.playToken === tokenAtStart) {
@@ -531,7 +615,6 @@
     resolveAnimationNames();
 
     clearTimeout(unwrapZoomTimer);
-    // Ensure camera settles cleanly on the full snow globe + walnut base + "MÜNCHEN" nameplate
     applyCameraPreset('revealed', false);
 
     if (!animState.snowfallName) {
@@ -550,10 +633,8 @@
 
   function handleAnimationClipComplete() {
     if (animState.phase === 'unwrapping') {
-      // Unwrap finished -> transition smoothly into one-shot Snowfall + close-up hero framing
       startSnowfallOnce();
     } else if (animState.phase === 'snowing') {
-      // Snowfall finished & settled onto the ground -> pause cleanly & stay settled until shaken
       animState.phase = 'settled';
       setShakeEnabled(true);
       if (viewer && typeof viewer.pause === 'function') {
@@ -562,22 +643,24 @@
     }
   }
 
-  function handleUnwrapTap() {
-    // 1. Synchronously unlock & start Christmas music inside the tap handler
-    musicController.playSync();
+  function handlePrimaryCtaClick() {
+    if (animState.phase === 'wrapped') {
+      musicController.playSync();
+      requestMotionPermissionIfNeeded();
 
-    // 2. Gracefully request iOS 13+ DeviceMotion permission inside user gesture
-    requestMotionPermissionIfNeeded();
+      if (platform.isIOS) {
+        showToast('Turn off <strong>Silent Mode</strong> on iPhone to hear spatial music in AR.', 4800, true);
+      }
 
-    // 3. Hide overlay immediately for crisp responsiveness
-    hideUnwrapOverlay();
-
-    if (animState.modelLoaded) {
-      startUnwrapAnimation();
+      if (animState.modelLoaded) {
+        startUnwrapAnimation();
+      } else {
+        animState.pendingUnwrap = true;
+        if (primaryCtaLabel) primaryCtaLabel.textContent = 'Unwrapping…';
+        showToast('Unwrapping your present as soon as it finishes loading…', 2600);
+      }
     } else {
-      animState.pendingUnwrap = true;
-      if (btnUnwrapLabel) btnUnwrapLabel.textContent = 'Unwrapping…';
-      showToast('Unwrapping your present as soon as it finishes loading…', 2600);
+      launchAR();
     }
   }
 
@@ -585,7 +668,6 @@
     requestMotionPermissionIfNeeded();
     if (!animState.modelLoaded) {
       animState.pendingUnwrap = true;
-      hideUnwrapOverlay();
       return;
     }
     startUnwrapAnimation();
@@ -610,7 +692,6 @@
       if (progressWrap) progressWrap.classList.add('hide');
       resolveAnimationNames();
 
-      // Lock crisp initial hero framing immediately on load
       applyCameraPreset('wrapped', true);
       spatialAudio.updateFromCamera();
 
@@ -618,7 +699,6 @@
         animState.pendingUnwrap = false;
         startUnwrapAnimation();
       } else {
-        // Stay cleanly paused on frame 0 of Unwrap (wrapped present — zero spoiler!)
         if (animState.unwrapName) {
           viewer.animationName = animState.unwrapName;
           if (viewer.updateComplete && typeof viewer.updateComplete.then === 'function') {
@@ -639,7 +719,6 @@
     });
 
     viewer.addEventListener('finished', handleAnimationClipComplete);
-    // Defensive guard: if <model-viewer> ever emits 'loop' instead of 'finished', advance & stop
     viewer.addEventListener('loop', handleAnimationClipComplete);
 
     viewer.addEventListener('error', () => {
@@ -649,7 +728,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     5. Shake Globe Action (Button + Physical Phone Shake via DeviceMotionEvent)
+     6. Shake Globe Action (Button + Physical Phone Shake via DeviceMotionEvent)
      ------------------------------------------------------------------------ */
   let lastShakeAt = 0;
   let motionListening = false;
@@ -665,7 +744,6 @@
     if (now - lastShakeAt < 900) return;
     lastShakeAt = now;
 
-    // 1. Crisp visual wobble animation on the viewer stage
     if (viewerStage) {
       viewerStage.classList.remove('is-shaking');
       void viewerStage.offsetWidth;
@@ -676,10 +754,8 @@
       }, 720);
     }
 
-    // 2. Play shake sleigh-bell / shimmer SFX
     playShakeSfxSync();
 
-    // 3. Restart Snowfall from t = 0 so snow swirls up and settles softly again
     if (viewer && animState.modelLoaded) {
       resolveAnimationNames();
       if (animState.snowfallName) {
@@ -738,12 +814,8 @@
               attachMotionListener();
             }
           })
-          .catch(() => {
-            // Permission declined or unavailable; button shake still works
-          });
-      } catch (_) {
-        // Ignore
-      }
+          .catch(() => {});
+      } catch (_) {}
     } else {
       attachMotionListener();
     }
@@ -757,10 +829,13 @@
   }
 
   /* ------------------------------------------------------------------------
-     6. Share / QR Code Modal (<dialog>)
+     7. Share / QR Code Modal (<dialog>)
      ------------------------------------------------------------------------ */
-  function openQRModal(customDescription) {
+  function openQRModal(title, customDescription) {
     const shareUrl = window.location.href;
+    if (title && qrDialogTitle) {
+      qrDialogTitle.textContent = title;
+    }
     if (customDescription && qrDialogDesc) {
       qrDialogDesc.textContent = customDescription;
     }
@@ -771,7 +846,7 @@
       try {
         qrContainer.innerHTML = window.QRCode.toSVG(shareUrl, {
           margin: 3,
-          fg: '#0b2119',
+          fg: '#0E1A16',
           bg: '#ffffff',
         });
       } catch (_) {
@@ -825,18 +900,16 @@
     btnNativeShare.addEventListener('click', async () => {
       try {
         await navigator.share({
-          title: 'Frohe Weihnachten aus München',
+          title: 'Christmas 2026 — A Gift From Munich',
           text: 'Unwrap this interactive Munich Christmas Snow Globe in AR — from Family Rogers!',
           url: window.location.href,
         });
-      } catch (_) {
-        // User dismissed share sheet
-      }
+      } catch (_) {}
     });
   }
 
   /* ------------------------------------------------------------------------
-     7. Subtle Falling Snow Canvas Backdrop
+     8. Subtle Falling Snow Background Canvas (throttled ~30fps for mobile GPU)
      ------------------------------------------------------------------------ */
   function initSnowCanvas() {
     const canvas = document.getElementById('snow-canvas');
@@ -849,7 +922,7 @@
     let width = 0;
     let height = 0;
     const flakes = [];
-    const FLAKE_COUNT = 48;
+    const FLAKE_COUNT = 54;
 
     function resize() {
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -861,14 +934,15 @@
     }
 
     function createFlake(randomY) {
+      const depth = Math.random();
       return {
         x: Math.random() * width,
         y: randomY ? Math.random() * height : -10,
-        r: 0.85 + Math.random() * 1.9,
-        vy: 0.3 + Math.random() * 0.62,
-        vx: (Math.random() - 0.5) * 0.28,
+        r: 0.9 + depth * 2.1,
+        vy: 0.35 + depth * 0.72,
+        vx: (Math.random() - 0.5) * 0.3,
         phase: Math.random() * Math.PI * 2,
-        alpha: 0.14 + Math.random() * 0.42,
+        alpha: 0.14 + depth * 0.38,
       };
     }
 
@@ -879,13 +953,12 @@
     let rafId = null;
     let lastFrameAt = 0;
     function frame(now) {
-      // Throttle background snow to ~30fps to save GPU/battery on ProMotion iPhones & Android
       if (now - lastFrameAt >= 32) {
         lastFrameAt = now;
         ctx.clearRect(0, 0, width, height);
         for (const f of flakes) {
           f.phase += 0.022;
-          f.x += (f.vx + Math.sin(f.phase) * 0.24) * 1.8;
+          f.x += (f.vx + Math.sin(f.phase) * 0.26) * 1.8;
           f.y += f.vy * 1.8;
 
           if (f.y > height + 8) {
@@ -897,7 +970,7 @@
 
           ctx.beginPath();
           ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(246, 242, 232, ${f.alpha.toFixed(2)})`;
+          ctx.fillStyle = `rgba(244, 248, 250, ${f.alpha.toFixed(2)})`;
           ctx.fill();
         }
       }
@@ -917,12 +990,10 @@
   }
 
   /* ------------------------------------------------------------------------
-     8. Wire Up Events & Initialize
+     9. Wire Up Events & Initialize
      ------------------------------------------------------------------------ */
-  if (btnUnwrap) btnUnwrap.addEventListener('click', handleUnwrapTap);
-  if (btnAR) btnAR.addEventListener('click', launchAR);
+  if (btnPrimaryCta) btnPrimaryCta.addEventListener('click', handlePrimaryCtaClick);
   if (btnARCorner) btnARCorner.addEventListener('click', launchAR);
-  if (btnARTag) btnARTag.addEventListener('click', launchAR);
   if (btnShake) {
     btnShake.addEventListener('click', () => {
       requestMotionPermissionIfNeeded();
@@ -931,15 +1002,17 @@
   }
   if (btnReplay) btnReplay.addEventListener('click', replayUnwrap);
   if (btnMusic) btnMusic.addEventListener('click', () => musicController.toggleSync());
-  if (btnShare) {
-    btnShare.addEventListener('click', () =>
-      openQRModal(
-        'Scan this QR code with your iPhone, iPad, Apple Vision Pro, or Android camera to place the Christmas present in your room.'
-      )
+
+  function handleShareOpen() {
+    openQRModal(
+      'Scan QR / Share',
+      'Scan or copy this link to share this Christmas 2026 AR gift from Family Rogers.'
     );
   }
 
-  // Pause web audio when page backgrounds (e.g., switching into AR Quick Look / Scene Viewer)
+  if (btnShare) btnShare.addEventListener('click', handleShareOpen);
+  if (btnShareSecondary) btnShareSecondary.addEventListener('click', handleShareOpen);
+
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && musicController.isPlaying) {
       musicController.pause();
@@ -947,5 +1020,7 @@
   });
 
   updatePlatformBadges();
+  syncDockCTA();
+  musicController.updateUI();
   initSnowCanvas();
 })();

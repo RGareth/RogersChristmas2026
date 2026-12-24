@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#071712" />
-  <meta name="description" content="Frohe Weihnachten aus München — unwrap a 3D Bavarian Christmas Snow Globe in Augmented Reality on iPhone, iPad, Apple Vision Pro, and Android." />
+  <meta name="theme-color" content="#070D0B" />
+  <meta name="description" content="A special Christmas 2026 AR gift from Family Rogers in Munich. Tap to unwrap your present in Augmented Reality on iPhone, iPad, Apple Vision Pro, and Android." />
 
   <!-- Modern Browser Favicons, Manifest & App Icons -->
   <link rel="canonical" href="https://rgareth.github.io/RogersChristmas2027/" />
@@ -17,7 +17,7 @@
   <!-- Open Graph / Twitter Social Sharing (absolute HTTPS URLs for iMessage, WhatsApp, Slack, X & LinkedIn) -->
   <meta property="og:site_name" content="Family Rogers · Frohe Weihnachten" />
   <meta property="og:url" content="https://rgareth.github.io/RogersChristmas2027/" />
-  <meta property="og:title" content="Munich Christmas Snow Globe · Frohe Weihnachten" />
+  <meta property="og:title" content="Christmas 2026 — A Gift From Munich" />
   <meta property="og:description" content="Tap to unwrap a festive Munich Christkindlmarkt snow globe in your room with spatial Christmas music — from Family Rogers." />
   <meta property="og:type" content="website" />
   <meta property="og:image" content="https://rgareth.github.io/RogersChristmas2027/assets/og-thumbnail.jpg" />
@@ -27,115 +27,91 @@
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="Wrapped pine-green and gold Munich Christmas Snow Globe present" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Munich Christmas Snow Globe · Frohe Weihnachten" />
+  <meta name="twitter:title" content="Christmas 2026 — A Gift From Munich" />
   <meta name="twitter:description" content="Tap to unwrap a festive Munich Christkindlmarkt snow globe in AR with spatial Christmas music." />
   <meta name="twitter:image" content="https://rgareth.github.io/RogersChristmas2027/assets/og-thumbnail.jpg" />
 
-  <title>Munich Christmas Snow Globe · Münchner Christkindlmarkt 2026</title>
+  <title>Christmas 2026 — A Gift From Munich</title>
 
+  <!-- Performance Preconnects & Hero Poster Preload -->
   <link rel="preconnect" href="https://ajax.googleapis.com" crossorigin />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preload" as="image" href="assets/poster.webp" fetchpriority="high" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
   <link rel="stylesheet" href="styles.css" />
 
   <!-- Google <model-viewer> v4 -->
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
 </head>
 <body>
-  <!-- Delicate champagne-gold fairy-light string accent -->
-  <div class="fairy-garland" aria-hidden="true">
-    <svg class="garland-wire" viewBox="0 0 1200 44" preserveAspectRatio="none">
-      <path d="M0,4 Q150,34 300,10 T600,12 T900,10 T1200,4" fill="none" stroke="rgba(230,195,112,0.28)" stroke-width="1.25" />
-    </svg>
-    <div class="garland-bulbs">
-      <span class="bulb" style="--i:0; --drop:8px;"></span>
-      <span class="bulb" style="--i:1; --drop:18px;"></span>
-      <span class="bulb" style="--i:2; --drop:20px;"></span>
-      <span class="bulb" style="--i:3; --drop:12px;"></span>
-      <span class="bulb" style="--i:4; --drop:17px;"></span>
-      <span class="bulb" style="--i:5; --drop:22px;"></span>
-      <span class="bulb" style="--i:6; --drop:15px;"></span>
-      <span class="bulb" style="--i:7; --drop:11px;"></span>
-      <span class="bulb" style="--i:8; --drop:18px;"></span>
-      <span class="bulb" style="--i:9; --drop:21px;"></span>
-      <span class="bulb" style="--i:10; --drop:13px;"></span>
-      <span class="bulb" style="--i:11; --drop:8px;"></span>
-    </div>
-  </div>
-
-  <!-- Subtle falling snow backdrop -->
+  <!-- Ambient Falling Snow Background -->
   <canvas id="snow-canvas" aria-hidden="true"></canvas>
 
-  <!-- Rock-solid HTML5 Audio elements (metadata-preloaded so 3D GLB loads first; unlocked synchronously on tap) -->
+  <!-- HTML5 Audio Elements (metadata-preloaded so 3D GLB loads first; unlocked synchronously on tap) -->
   <audio id="christmas-audio" src="assets/christmas_loop.mp3" loop playsinline preload="metadata"></audio>
   <audio id="shake-audio" src="assets/shake_sfx.mp3" playsinline preload="metadata"></audio>
 
-  <div class="app-shell">
-    <!-- Centered Editorial Header -->
-    <header class="top-bar">
-      <div class="brand">
-        <p class="eyebrow">
-          <span class="eyebrow-line" aria-hidden="true"></span>
-          <span>Münchner Christkindlmarkt · 2026</span>
-          <span class="eyebrow-line" aria-hidden="true"></span>
-        </p>
-        <h1 class="title">Munich Christmas Snow Globe</h1>
-      </div>
-      <div class="platform-pill" id="platform-pill" aria-live="polite">
-        <span class="platform-dot" aria-hidden="true"></span>
-        <span id="platform-label">AR Ready · iPhone, iPad, Vision Pro &amp; Android</span>
-      </div>
-
-      <!-- Festive Golden Christmas AR Gift Tag -->
-      <button type="button" class="ar-gold-tag" id="btn-ar-tag" title="Place this Munich Snow Globe in Augmented Reality">
-        <span class="ar-gold-tag-hole" aria-hidden="true"></span>
-        <span class="ar-gold-tag-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 2.5L20 7v10l-8 4.5L4 17V7l8-4.5z" />
-            <path d="M12 12l8-5" />
-            <path d="M12 12v9.5" />
-            <path d="M12 12L4 7" />
-          </svg>
-        </span>
-        <span class="ar-gold-tag-copy">
-          <strong>Augmented Reality Experience</strong>
-          <span>iPhone &middot; iPad &middot; Apple Vision Pro &middot; Android</span>
-        </span>
+  <!-- Floating Dismissible Spatial Toast (Silent Mode hint & status feedback) -->
+  <div id="status-toast" class="spatial-toast" role="status" aria-live="polite">
+    <div class="spatial-toast-inner">
+      <span class="spatial-toast-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M11 5L6 9H2v6h4l5 4V5z" />
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+        </svg>
+      </span>
+      <p id="status-toast-text" class="spatial-toast-text">
+        Turn off <strong>Silent Mode</strong> on iPhone to hear spatial music in AR.
+      </p>
+      <button type="button" id="btn-dismiss-toast" class="spatial-toast-close" aria-label="Dismiss notification">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 6L6 18M6 6l12 12" />
+        </svg>
       </button>
+    </div>
+  </div>
+
+  <!-- Single-Column Apple Spatial Layout -->
+  <div class="page-shell">
+    <!-- 1. TOP: Warm Spoiler-Free Greeting Message -->
+    <header class="hero-header">
+      <h1 class="hero-title">Frohe Weihnachten aus München</h1>
+      <p class="hero-body">
+        Missing you this Christmas time — wishing you a very happy Christmas filled with warmth and joy with your family and friends. We&rsquo;re looking forward to seeing you in the New Year!
+      </p>
+      <p class="hero-signature">&mdash; With love, Family Rogers</p>
     </header>
 
-    <!-- Hero 2-Column Editorial Layout -->
-    <main class="main-layout">
-      <!-- Left Column: Hero 3D Stage + Integrated Control Bar -->
-      <section class="stage-card" aria-label="Interactive 3D Munich Christmas Snow Globe">
-        <div class="stage" id="viewer-stage">
-          <div class="stage-spotlight" aria-hidden="true"></div>
-          <div class="status-toast" id="status-toast" role="status" aria-live="polite"></div>
-
-          <!-- Standard Apple AR Quick Look Corner Icon Overlay -->
-          <button type="button" class="ar-corner-badge" id="btn-ar-corner" aria-label="View in Augmented Reality" title="Place in your room in Augmented Reality">
-            <svg class="ar-corner-cube" viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M10.5 4.2L14 2.2l3.5 2" />
-              <path d="M14 2.2v4.2" />
-              <path d="M21.2 6.4l3.3 1.9v3.8" />
-              <path d="M24.5 8.3l-3.4 2" />
-              <path d="M24.5 16v3.8l-3.3 1.9" />
-              <path d="M17.5 23.8L14 25.8l-3.5-2" />
-              <path d="M14 25.8v-4.2" />
-              <path d="M6.8 21.7L3.5 19.8V16" />
-              <path d="M3.5 12.1V8.3l3.3-1.9" />
-              <path d="M3.5 8.3l3.4 2" />
-              <path d="M10.8 12.2L14 14l3.2-1.8" />
-              <path d="M14 14v3.8" />
+    <!-- 2. MIDDLE: Unified Real 3D AR Viewport + Floating Frosted Control Dock -->
+    <main>
+      <section class="spatial-card" aria-label="Interactive AR Gift Viewport">
+        <!-- Top Row inside Viewport: Subtle Status + Apple AR Cube Badge -->
+        <div class="viewport-header">
+          <span id="viewport-caption" class="viewport-caption">A Gift Waiting For You</span>
+          <button type="button" id="btn-ar-corner" class="ar-pill-badge" aria-label="View in Augmented Reality" title="Place in your room in Augmented Reality">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2L3 7v10l9 5 9-5V7l-9-5z" />
+              <path d="M3 7l9 5 9-5" />
+              <path d="M12 22V12" />
             </svg>
             <span>AR</span>
           </button>
+        </div>
+
+        <!-- Interactive Real 3D <model-viewer> Stage -->
+        <div class="stage" id="viewer-stage">
+          <div class="stage-halo" aria-hidden="true"></div>
+          <canvas id="burst-canvas" aria-hidden="true"></canvas>
 
           <model-viewer
             id="globe-viewer"
             src="assets/munich-snowglobe.glb"
             ios-src="assets/munich-snowglobe.usdz"
             poster="assets/poster.webp"
-            alt="Interactive 3D Munich Christmas Snow Globe emerging from a festive wrapped present, featuring miniature Frauenkirche, Marienplatz, Christmas tree, and falling snow"
+            alt="Interactive 3D Munich Christmas Snow Globe emerging from a festive wrapped present, featuring miniature Frauenkirche, Marienplatz, Christmas tree, waving Family Rogers figures, and falling snow"
             ar
             ar-modes="quick-look scene-viewer webxr"
             ar-scale="auto"
@@ -156,10 +132,10 @@
             interaction-prompt="none"
             reveal="auto"
           >
-            <!-- Hide default AR button so our unified CTA controls AR on every platform -->
+            <!-- Hide default AR slot so our unified spatial dock & badge control AR cleanly -->
             <button slot="ar-button" class="hidden-ar-slot" tabindex="-1" aria-hidden="true"></button>
 
-            <!-- Sleek champagne-gold loading progress indicator -->
+            <!-- Champagne-gold loading progress bar -->
             <div slot="progress-bar" class="progress-wrap" id="progress-wrap">
               <span class="progress-label" id="progress-label">Preparing your Christmas present…</span>
               <div class="progress-track">
@@ -168,122 +144,121 @@
             </div>
           </model-viewer>
 
-          <!-- Frosted-Gold Tap-to-Unwrap CTA Overlay (frame 0) -->
-          <div class="unwrap-overlay" id="unwrap-overlay">
-            <button type="button" class="unwrap-cta" id="btn-unwrap">
-              <span class="unwrap-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="3" y="8" width="18" height="4" rx="1" />
-                  <path d="M12 8v13" />
-                  <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
-                  <path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" />
-                </svg>
-              </span>
-              <span class="unwrap-text">
-                <strong id="btn-unwrap-label">Tap to Unwrap Present</strong>
-                <small>Reveals Munich snow globe &amp; spatial music</small>
-              </span>
-            </button>
-          </div>
-
-          <!-- Direct Apple AR Quick Look anchor (iOS, iPadOS & Apple Vision Pro fallback) -->
+          <!-- Direct Apple AR Quick Look anchor (iOS, iPadOS & Apple Vision Pro) -->
           <a id="quicklook-anchor" rel="ar" href="assets/munich-snowglobe.usdz" aria-hidden="true" tabindex="-1">
             <img src="assets/poster.webp" alt="" />
           </a>
         </div>
 
-        <!-- Integrated Stage Control Bar -->
-        <div class="stage-controls" role="toolbar" aria-label="Snow globe controls">
-          <button type="button" class="btn btn-stage" id="btn-shake" disabled title="Shake the snow globe to swirl the snow">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07" />
+        <!-- Floating Frosted Glass Control Dock inside the bottom of the Viewport Card -->
+        <div class="spatial-dock" role="toolbar" aria-label="Snow globe controls">
+          <!-- Primary Action Button: Tap to Unwrap Present -> Place Present in AR -->
+          <button type="button" id="btn-primary-cta" class="gold-pill-btn">
+            <svg id="primary-cta-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 12v10H4V12" />
+              <path d="M2 7h20v5H2z" />
+              <path d="M12 22V7" />
+              <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z" />
+              <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z" />
             </svg>
-            <span>Shake Globe</span>
+            <span id="primary-cta-label">Tap to Unwrap Present</span>
           </button>
 
-          <button type="button" class="btn btn-stage" id="btn-replay" title="Replay gift unwrap animation">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-              <path d="M3 3v5h5" />
-            </svg>
-            <span>Replay Unwrap</span>
-          </button>
+          <!-- Compact Row of Circular Icon Buttons -->
+          <div class="dock-icon-row">
+            <button type="button" id="btn-shake" class="dock-action" disabled title="Shake the snow globe to swirl the snow">
+              <span class="spatial-icon-btn">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07" />
+                </svg>
+              </span>
+              <span class="dock-action-label">Shake</span>
+            </button>
 
-          <button type="button" class="btn btn-stage" id="btn-music" aria-pressed="false" title="Toggle 3D spatial Christmas music">
-            <span class="eq-bars" aria-hidden="true">
-              <span></span><span></span><span></span>
-            </span>
-            <span id="btn-music-label">Spatial Audio Off</span>
-          </button>
+            <button type="button" id="btn-replay" class="dock-action" title="Replay gift unwrap animation">
+              <span class="spatial-icon-btn">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                  <path d="M3 3v5h5" />
+                </svg>
+              </span>
+              <span class="dock-action-label">Replay</span>
+            </button>
+
+            <button type="button" id="btn-music" class="dock-action" aria-pressed="false" title="Toggle 3D spatial Christmas music">
+              <span id="audio-icon-wrap" class="spatial-icon-btn">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M11 5L6 9H2v6h4l5 4V5z" />
+                  <path d="M23 9l-6 6M17 9l6 6" />
+                </svg>
+              </span>
+              <span id="btn-music-label" class="dock-action-label">Audio</span>
+            </button>
+
+            <button type="button" id="btn-share" class="dock-action" title="Scan QR / Share">
+              <span class="spatial-icon-btn">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="7" height="7" rx="1" />
+                  <rect x="14" y="3" width="7" height="7" rx="1" />
+                  <rect x="3" y="14" width="7" height="7" rx="1" />
+                  <path d="M14 14h3v3h-3zM20 14v3M14 20h6" />
+                </svg>
+              </span>
+              <span class="dock-action-label">QR / Share</span>
+            </button>
+          </div>
         </div>
       </section>
-
-      <!-- Right Column: Editorial Holiday Card + AR Launch Panel -->
-      <div class="side-column">
-        <!-- Embossed Pine-Green & Gold Family Rogers Keepsake Card -->
-        <aside class="greeting-card" aria-label="Holiday Greeting Card from Family Rogers">
-          <div class="greeting-ornament" aria-hidden="true">
-            <span></span>
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
-              <path d="M12 1.5l2.2 6.8h7.1l-5.7 4.2 2.2 6.8L12 15.1l-5.8 4.2 2.2-6.8-5.7-4.2h7.1L12 1.5z" />
-            </svg>
-            <span></span>
-          </div>
-          <p class="greeting-eyebrow">Frohe Weihnachten aus München</p>
-          <p class="greeting-body">
-            Missing you this Christmas time — wishing you a very happy Christmas filled with warmth and joy with your family and friends. We&rsquo;re looking forward to seeing you in the New Year!
-          </p>
-          <p class="greeting-signature">&mdash; With love, Family Rogers</p>
-        </aside>
-
-        <!-- AR Experience Launch Panel -->
-        <section class="ar-card" aria-label="Augmented Reality Experience">
-          <div class="ar-card-header">
-            <h2 class="ar-card-title">Experience in Your Room</h2>
-            <p class="ar-card-desc">Drag to orbit the snow globe &amp; hear spatial music follow your view, or place it on your table in AR.</p>
-          </div>
-
-          <div class="ar-actions">
-            <button type="button" class="btn btn-primary" id="btn-ar">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
-                <path d="M12 12l8-4.5" />
-                <path d="M12 12v9" />
-                <path d="M12 12L4 7.5" />
-              </svg>
-              <span id="btn-ar-label">Place Present in AR</span>
-            </button>
-
-            <button type="button" class="btn btn-secondary" id="btn-share" title="Open QR code and share link">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="3" y="3" width="7" height="7" rx="1" />
-                <rect x="14" y="3" width="7" height="7" rx="1" />
-                <rect x="3" y="14" width="7" height="7" rx="1" />
-                <path d="M14 14h3v3h-3z" />
-                <path d="M20 14v7h-7" />
-              </svg>
-              <span>Scan QR / Share</span>
-            </button>
-          </div>
-
-          <div class="ar-hints">
-            <p class="compat-note" id="compat-note">
-              iPhone, iPad, Apple Vision Pro &amp; Android — no app install required
-            </p>
-            <p class="audio-tip" id="audio-tip">
-              Turn off Silent Mode on iPhone to hear spatial music in AR
-            </p>
-          </div>
-        </section>
-      </div>
     </main>
+
+    <!-- 3. BOTTOM: Experience in Your Room Section -->
+    <section class="spatial-glass room-card" aria-label="Experience in Your Room">
+      <h2 class="room-title">Experience in Your Room</h2>
+      <p class="room-desc" id="compat-note">
+        Drag to orbit your gift and hear spatial music follow your view, or tap <strong>Place Present in AR</strong> to set it right on your table.
+      </p>
+
+      <div class="room-platform-line" id="platform-label">
+        iPhone &middot; iPad &middot; Apple Vision Pro &middot; Android
+      </div>
+
+      <button type="button" id="btn-share-secondary" class="spatial-icon-btn room-share-btn">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1" />
+          <rect x="14" y="3" width="7" height="7" rx="1" />
+          <rect x="3" y="14" width="7" height="7" rx="1" />
+          <path d="M14 14h3v3h-3zM20 14v3M14 20h6" />
+        </svg>
+        <span>Scan QR / Share</span>
+      </button>
+
+      <p class="room-audio-tip" id="audio-tip">
+        Turn off Silent Mode on iPhone to hear spatial music in AR
+      </p>
+    </section>
+
+    <footer class="page-footer">
+      Christmas 2026 &bull; Made with love in Munich by Family Rogers
+    </footer>
   </div>
 
-  <!-- Share & QR Code Modal -->
+  <!-- Share & QR Code Native <dialog> Modal -->
   <dialog class="qr-dialog" id="qr-dialog" aria-labelledby="qr-dialog-title">
     <div class="dialog-inner">
       <div class="dialog-header">
-        <h2 class="dialog-title" id="qr-dialog-title">Open in AR on Your Device</h2>
+        <div class="dialog-title-group">
+          <span class="dialog-ar-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2L3 7v10l9 5 9-5V7l-9-5z" />
+              <path d="M3 7l9 5 9-5" />
+              <path d="M12 22V12" />
+            </svg>
+          </span>
+          <div>
+            <h2 class="dialog-title" id="qr-dialog-title">Place in AR</h2>
+            <p class="dialog-subtitle">iPhone &bull; iPad &bull; Apple Vision Pro &bull; Android</p>
+          </div>
+        </div>
         <button type="button" class="dialog-close" id="btn-close-qr" aria-label="Close modal">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
             <path d="M18 6L6 18M6 6l12 12" />
@@ -291,17 +266,17 @@
         </button>
       </div>
 
+      <div class="qr-frame" id="qr-container" aria-label="Scannable QR code"></div>
+
       <p class="dialog-desc" id="qr-dialog-desc">
         Scan this QR code with your iPhone, iPad, Apple Vision Pro, or Android camera to place the Christmas present in your room.
       </p>
 
-      <div class="qr-frame" id="qr-container" aria-label="Scannable QR code"></div>
-
       <div class="qr-url" id="qr-url-display" title="Page URL"></div>
 
       <div class="dialog-actions">
-        <button type="button" class="btn btn-secondary" id="btn-copy-link">Copy Link</button>
-        <button type="button" class="btn btn-primary" id="btn-native-share" hidden>Share</button>
+        <button type="button" class="spatial-icon-btn dialog-btn" id="btn-copy-link">Copy Link</button>
+        <button type="button" class="gold-pill-btn dialog-btn" id="btn-native-share" hidden>Share</button>
       </div>
     </div>
   </dialog>
