@@ -176,7 +176,7 @@
       } else if (platform.isIOS) {
         platformLabel.textContent = 'iPhone / iPad · Apple AR Quick Look Ready';
       } else if (platform.isAndroid) {
-        platformLabel.textContent = 'Android · Google Scene Viewer AR Ready';
+        platformLabel.textContent = 'Android · WebXR / Scene Viewer AR Ready';
       } else {
         platformLabel.textContent = 'iPhone · iPad · Apple Vision Pro · Android';
       }
@@ -472,14 +472,12 @@
      ------------------------------------------------------------------------ */
   function buildAndroidSceneViewerIntent() {
     const glbUrl = new URL(ASSETS.glb, window.location.href).href;
-    const soundUrl = new URL(ASSETS.audio, window.location.href).href;
     const fallbackUrl = window.location.href;
 
     const params = [
       `file=${encodeURIComponent(glbUrl)}`,
       `mode=ar_preferred`,
       `title=${encodeURIComponent(AR_TITLE)}`,
-      `sound=${encodeURIComponent(soundUrl)}`,
       `resizable=true`,
     ].join('&');
 
@@ -497,7 +495,37 @@
     }
 
     if (platform.isAndroid) {
-      window.location.href = buildAndroidSceneViewerIntent();
+      const fallbackToSceneViewer = () => {
+        try {
+          window.location.href = buildAndroidSceneViewerIntent();
+        } catch (_) {
+          showToast(
+            'AR could not start on this device. Try opening in Chrome or updating Google Play Services for AR.',
+            5200
+          );
+        }
+      };
+
+      if (viewer && viewer.canActivateAR && typeof viewer.activateAR === 'function') {
+        try {
+          const activation = viewer.activateAR();
+          if (activation && typeof activation.catch === 'function') {
+            activation.catch(() => {
+              showToast('WebXR unavailable — opening AR via Scene Viewer…', 3600);
+              fallbackToSceneViewer();
+            });
+          }
+        } catch (_) {
+          fallbackToSceneViewer();
+        }
+        return;
+      }
+
+      showToast(
+        'Opening AR in Scene Viewer. If it does not start, update Google Play Services for AR or try Chrome.',
+        5200
+      );
+      fallbackToSceneViewer();
       return;
     }
 
@@ -767,6 +795,20 @@
 
     viewer.addEventListener('finished', handleAnimationClipComplete);
     viewer.addEventListener('loop', handleAnimationClipComplete);
+
+    viewer.addEventListener('ar-status', (event) => {
+      const status = event && event.detail ? event.detail.status : '';
+      if (status === 'session-started') {
+        hideToast();
+      } else if (status === 'not-presenting') {
+        return;
+      } else if (status === 'failed') {
+        showToast(
+          'AR could not start on this device or browser. Try updating Google Play Services for AR or opening in Chrome.',
+          5600
+        );
+      }
+    });
 
     viewer.addEventListener('error', () => {
       if (progressWrap) progressWrap.classList.add('hide');
